@@ -8,4 +8,6 @@ Live: https://binujohn1221.github.io/palabras/
 
 The backend is a Google Apps Script web app with a Google Sheet (`apps-script/Code.gs`).
 Setup steps are at the top of that file. After deploying, put the web app URL in `API_URL` near the top of the script in `index.html`.
-The username and password live only in the Apps Script's Script properties, never in this repo.
+Supports multiple users: add people in the sheet's **Users** tab (passwords are scrambled automatically).
+Each person has their own progress and My words; the **SharedWords** tab is a deck everyone sees.
+No usernames or passwords are stored in this repo.

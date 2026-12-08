@@ -85,6 +85,17 @@ textarea{width:100%;min-height:230px;padding:12px;border-radius:14px;border:2px 
 .pop{animation:pop .25s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shake .25s}
+.conj{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px;text-align:left}
+.conj th,.conj td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.conj th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.conj td.p{color:var(--muted);font-size:13px}
+.conj b{color:var(--accent)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.tag.irr{background:var(--bad-bg);color:var(--bad)}
+.tag.stem{background:var(--chip);color:var(--accent)}
+.tag.reg{background:var(--good-bg);color:var(--good)}
+details.cj{width:100%;margin-top:10px;text-align:left}
+details.cj summary{cursor:pointer;color:var(--teal);font-weight:600;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
@@ -539,6 +550,85 @@ Agua y descanso.|Water and rest.
 `}
 ];
 
+/* ================= CONJUGATIONS =================
+   Present and past (preterite) for yo, tú, él/ella/usted, nosotros, ellos/ustedes.
+   Verbs not listed here are regular and conjugated automatically. */
+const PERSONS=['yo','tú','él/ella/usted','nosotros','ellos/ustedes'];
+const CONJ_X={
+ser:['Irregular','soy,eres,es,somos,son','fui,fuiste,fue,fuimos,fueron'],
+estar:['Irregular','estoy,estás,está,estamos,están','estuve,estuviste,estuvo,estuvimos,estuvieron'],
+tener:['Irregular','tengo,tienes,tiene,tenemos,tienen','tuve,tuviste,tuvo,tuvimos,tuvieron'],
+hacer:['Irregular','hago,haces,hace,hacemos,hacen','hice,hiciste,hizo,hicimos,hicieron'],
+ir:['Irregular','voy,vas,va,vamos,van','fui,fuiste,fue,fuimos,fueron'],
+poder:['Irregular','puedo,puedes,puede,podemos,pueden','pude,pudiste,pudo,pudimos,pudieron'],
+decir:['Irregular','digo,dices,dice,decimos,dicen','dije,dijiste,dijo,dijimos,dijeron'],
+querer:['Irregular','quiero,quieres,quiere,queremos,quieren','quise,quisiste,quiso,quisimos,quisieron'],
+saber:['Irregular','sé,sabes,sabe,sabemos,saben','supe,supiste,supo,supimos,supieron'],
+conocer:['Irregular yo form (-zco)','conozco,conoces,conoce,conocemos,conocen','conocí,conociste,conoció,conocimos,conocieron'],
+ver:['Irregular','veo,ves,ve,vemos,ven','vi,viste,vio,vimos,vieron'],
+dar:['Irregular','doy,das,da,damos,dan','di,diste,dio,dimos,dieron'],
+venir:['Irregular','vengo,vienes,viene,venimos,vienen','vine,viniste,vino,vinimos,vinieron'],
+pensar:['Stem-changing e→ie','pienso,piensas,piensa,pensamos,piensan','pensé,pensaste,pensó,pensamos,pensaron'],
+salir:['Irregular yo form (-go)','salgo,sales,sale,salimos,salen','salí,saliste,salió,salimos,salieron'],
+poner:['Irregular','pongo,pones,pone,ponemos,ponen','puse,pusiste,puso,pusimos,pusieron'],
+entender:['Stem-changing e→ie','entiendo,entiendes,entiende,entendemos,entienden','entendí,entendiste,entendió,entendimos,entendieron'],
+encontrar:['Stem-changing o→ue','encuentro,encuentras,encuentra,encontramos,encuentran','encontré,encontraste,encontró,encontramos,encontraron'],
+empezar:['Stem-changing e→ie','empiezo,empiezas,empieza,empezamos,empiezan','empecé,empezaste,empezó,empezamos,empezaron'],
+cerrar:['Stem-changing e→ie','cierro,cierras,cierra,cerramos,cierran','cerré,cerraste,cerró,cerramos,cerraron'],
+leer:['Spelling change (past: i→y)','leo,lees,lee,leemos,leen','leí,leíste,leyó,leímos,leyeron'],
+jugar:['Stem-changing u→ue','juego,juegas,juega,jugamos,juegan','jugué,jugaste,jugó,jugamos,jugaron'],
+dormir:['Stem-changing o→ue','duermo,duermes,duerme,dormimos,duermen','dormí,dormiste,durmió,dormimos,durmieron'],
+despertarse:['Stem-changing e→ie · reflexive','me despierto,te despiertas,se despierta,nos despertamos,se despiertan','me desperté,te despertaste,se despertó,nos despertamos,se despertaron'],
+recordar:['Stem-changing o→ue','recuerdo,recuerdas,recuerda,recordamos,recuerdan','recordé,recordaste,recordó,recordamos,recordaron'],
+pedir:['Stem-changing e→i','pido,pides,pide,pedimos,piden','pedí,pediste,pidió,pedimos,pidieron'],
+traer:['Irregular','traigo,traes,trae,traemos,traen','traje,trajiste,trajo,trajimos,trajeron'],
+volver:['Stem-changing o→ue','vuelvo,vuelves,vuelve,volvemos,vuelven','volví,volviste,volvió,volvimos,volvieron'],
+construir:['Spelling change (i→y)','construyo,construyes,construye,construimos,construyen','construí,construiste,construyó,construimos,construyeron'],
+sentir:['Stem-changing e→ie','siento,sientes,siente,sentimos,sienten','sentí,sentiste,sintió,sentimos,sintieron'],
+creer:['Spelling change (past: i→y)','creo,crees,cree,creemos,creen','creí,creíste,creyó,creímos,creyeron'],
+parecer:['Irregular yo form (-zco)','parezco,pareces,parece,parecemos,parecen','parecí,pareciste,pareció,parecimos,parecieron'],
+seguir:['Stem-changing e→i','sigo,sigues,sigue,seguimos,siguen','seguí,seguiste,siguió,seguimos,siguieron'],
+perder:['Stem-changing e→ie','pierdo,pierdes,pierde,perdemos,pierden','perdí,perdiste,perdió,perdimos,perdieron'],
+regar:['Stem-changing e→ie','riego,riegas,riega,regamos,riegan','regué,regaste,regó,regamos,regaron'],
+gustar:['Special: works like "is pleasing to"','me gusta,te gusta,le gusta,nos gusta,les gusta','me gustó,te gustó,le gustó,nos gustó,les gustó']
+};
+// regular verbs whose "yo" past form changes spelling
+const PRET_YO={llegar:'llegué',buscar:'busqué',pagar:'pagué',lanzar:'lancé'};
+function regForms(inf){
+  let refl=false;if(/[aei]rse$/.test(inf)){refl=true;inf=inf.slice(0,-2)}
+  const st=inf.slice(0,-2),e=inf.slice(-2);
+  const pres=e==='ar'?['o','as','a','amos','an']:e==='er'?['o','es','e','emos','en']:['o','es','e','imos','en'];
+  const pret=e==='ar'?['é','aste','ó','amos','aron']:['í','iste','ió','imos','ieron'];
+  const pr=['me ','te ','se ','nos ','se '];
+  const f=a=>a.map((x,i)=>(refl?pr[i]:'')+st+x);
+  return {pres:f(pres),pret:f(pret)};
+}
+function verbOf(it){
+  if(!it||it.type!=='word'||!/^to /i.test(it.en))return null;
+  const inf=it.es.split('/')[0].trim().toLowerCase();
+  if(!/^[a-záéíóúñ]*(ar|er|ir)(se)?$/.test(inf))return null;
+  return inf;
+}
+function conj(inf){
+  if(!inf)return null;
+  const reg=regForms(inf);
+  if(CONJ_X[inf]){const [tag,p,t]=CONJ_X[inf];return {inf,tag,pres:p.split(','),pret:t.split(','),reg,special:inf==='gustar'}}
+  const pret=reg.pret.slice();let tag='Regular';
+  if(PRET_YO[inf]){pret[0]=PRET_YO[inf];tag='Regular · spelling change (yo past)'}
+  return {inf,tag,pres:reg.pres,pret,reg};
+}
+function tagClass(tag){return /^Irregular/.test(tag)?'irr':/^Regular$/.test(tag)?'reg':'stem'}
+function tagHTML(c){return c?`<span class="tag ${tagClass(c.tag)}">${esc(c.tag)}</span>`:''}
+function conjTable(c){
+  if(!c)return '';
+  const cell=(f,r)=>c.special||f===r?esc(f):`<b>${esc(f)}</b>`;
+  return `<table class="conj"><tr><th></th><th>Present</th><th>Past</th></tr>${PERSONS.map((p,i)=>`<tr><td class="p">${c.special?['(a mí)','(a ti)','(a él/ella)','(a nosotros)','(a ellos)'][i]:p}</td><td>${cell(c.pres[i],c.reg.pres[i])}</td><td>${cell(c.pret[i],c.reg.pret[i])}</td></tr>`).join('')}</table>${c.special?'<div class="hint-text">Use gustan / gustaron when the thing liked is plural.</div>':'<div class="hint-text"><b style="color:var(--accent)">Orange</b> = doesn\'t follow the regular pattern</div>'}`;
+}
+function conjBlock(it,open){
+  const c=conj(verbOf(it));if(!c)return '';
+  return `<details class="cj" ${open?'open':''}><summary>Conjugation · ${esc(c.tag)}</summary>${conjTable(c)}</details>`;
+}
+
 /* ================= STORAGE ================= */
 const store={
   get(k,d){try{const v=localStorage.getItem('palabras.'+k);return v?JSON.parse(v):d}catch(e){return d}},
@@ -547,8 +637,10 @@ const store={
 let APPLYING=false;
 const SYNC_KEYS=['profile','srs','mine'];
 let S=store.get('srs',{});
-let P=Object.assign({xp:0,days:0,last:null,decks:['verbs','little','convo'],dir:'mix',mode:'type',len:10,voice:'latam',auto:true},store.get('profile',{}));
+let P=Object.assign({},{xp:0,days:0,last:null,decks:['verbs','little','convo'],dir:'mix',mode:'type',len:10,voice:'latam',auto:true},store.get('profile',{}));
 let MINE=store.get('mine','');
+let SHARED=store.get('shared','');
+const DEFAULT_P={xp:0,days:0,last:null,decks:['verbs','little','convo'],dir:'mix',mode:'type',len:10,voice:'latam',auto:true};
 const saveP=()=>store.set('profile',P), saveS=()=>store.set('srs',S);
 
 /* ================= DATA ================= */
@@ -556,7 +648,7 @@ let ITEMS=[], BYDECK={};
 function parseLines(txt,sepRe){return txt.split('\n').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')).map(l=>{const m=l.split(sepRe);return m.length>=2?[m[0].trim(),m.slice(1).join(' ').trim()]:null}).filter(x=>x&&x[0]&&x[1])}
 function build(){
   ITEMS=[];BYDECK={};
-  const all=DECKS.concat([{id:'mine',name:'My Words',type:'word',mine:true,data:MINE}]);
+  const all=DECKS.concat([{id:'shared',name:'Shared Words',type:'word',mine:true,data:SHARED},{id:'mine',name:'My Words',type:'word',mine:true,data:MINE}]);
   for(const d of all){
     const rows=d.mine?parseLines(d.data,/\s*[=|\t]\s*/):parseLines(d.data,/\|/);
     BYDECK[d.id]=[];
@@ -567,7 +659,7 @@ function build(){
     }
   }
 }
-const allDecks=()=>DECKS.concat(BYDECK.mine&&BYDECK.mine.length?[{id:'mine',name:'My Words',type:'word'}]:[]);
+const allDecks=()=>DECKS.concat(BYDECK.shared&&BYDECK.shared.length?[{id:'shared',name:'Shared Words',type:'word'}]:[],BYDECK.mine&&BYDECK.mine.length?[{id:'mine',name:'My Words',type:'word'}]:[]);
 const box=it=>(S[it.id]&&S[it.id].b)||0;
 
 /* ================= TEXT MATCHING ================= */
@@ -648,6 +740,7 @@ function pick(n,exclude){
   cand.sort((a,b)=>b.k-a.k);return cand.slice(0,n).map(c=>c.it);
 }
 function grade(it,ok,hard){
+  if(String(it.id).startsWith('conj:'))return;
   const s=S[it.id]||{b:0,r:0,w:0};
   if(ok){s.b=Math.min(5,s.b+(hard?0:1));s.r++}else{s.b=hard?0:Math.max(0,s.b-2);s.w++}
   s.t=Date.now();S[it.id]=s;saveS();
@@ -655,8 +748,8 @@ function grade(it,ok,hard){
 const dirFor=()=>P.mode==='speak'?'en2es':P.dir==='mix'?(Math.random()<.5?'en2es':'es2en'):P.dir;
 
 /* ================= HOME ================= */
-const MODES=[['study','📖 Study'],['cards','Flashcards'],['mc','Multiple choice'],['type','Type it'],['speak','🎤 Speak it'],['speed','Speed round ⏱']];
-const MODEHINT={study:'Just look and listen. Spanish and English side by side, with audio. Turn on Auto-play to go through hands-free.',speak:'See the English, say the Spanish out loud. The mic checks your answer. Best practice for real conversations.',cards:'Flip, say it out loud, then be honest: knew it or not.',mc:'Pick the right meaning. Good for warming up.',type:'Pull the word from memory and type it. Use Hint if stuck — it shows the first letters.',speed:'60 seconds of multiple choice. Build a combo!'};
+const MODES=[['study','📖 Study'],['cards','Flashcards'],['mc','Multiple choice'],['type','Type it'],['speak','🎤 Speak it'],['conj','🔤 Conjugate'],['speed','Speed round ⏱']];
+const MODEHINT={conj:'Conjugation drill: see a verb, a person and a tense, then type (or say) the right form. Uses the verbs in your selected decks.',study:'Just look and listen. Spanish and English side by side, with audio. Turn on Auto-play to go through hands-free.',speak:'See the English, say the Spanish out loud. The mic checks your answer. Best practice for real conversations.',cards:'Flip, say it out loud, then be honest: knew it or not.',mc:'Pick the right meaning. Good for warming up.',type:'Pull the word from memory and type it. Use Hint if stuck — it shows the first letters.',speed:'60 seconds of multiple choice. Build a combo!'};
 const DIRS=[['en2es','English → Spanish'],['es2en','Spanish → English'],['mix','Mixed']];
 function home(){
   build();
@@ -664,14 +757,14 @@ function home(){
   const decks=allDecks();
   const total=ITEMS.length,mastered=ITEMS.filter(it=>box(it)>=4).length;
   app.innerHTML=`
-  <h1>Pala<span>bras</span></h1><p class="sub">Spanish word recall, every day<span id="sync" style="float:right;font-size:12px;margin-top:3px">${syncLabel()}</span></p>
+  <h1>Pala<span>bras</span></h1><p class="sub">Spanish word recall, every day${API_URL&&TOKEN?` · 👤 ${esc(store.get('name','')||store.get('user',''))}`:''}<span id="sync" style="float:right;font-size:12px;margin-top:3px">${syncLabel()}</span></p>
   <div class="stats"><div><b>${P.xp}</b><span>XP</span></div><div><b>${streak()}🔥</b><span>day streak</span></div><div><b>${mastered}</b><span>of ${total} mastered</span></div></div>
   <h2>Decks</h2>
   <div class="decks">${decks.map(d=>{const its=BYDECK[d.id]||[];const m=its.filter(it=>box(it)>=4).length;const pct=its.length?Math.round(100*its.reduce((a,it)=>a+box(it),0)/(5*its.length)):0;return `<button class="deck ${P.decks.includes(d.id)?'on':''}" data-deck="${d.id}"><div class="n">${esc(d.name)}</div><div class="c">${its.length} ${d.type==='phrase'?'phrases':'items'} · ${m} mastered</div><div class="bar"><i style="width:${pct}%"></i></div></button>`}).join('')}</div>
   <h2>Mode</h2><div class="seg">${MODES.map(([k,l])=>`<button data-mode="${k}" class="${P.mode===k?'on':''}">${l}</button>`).join('')}</div>
   <p class="hint-text">${MODEHINT[P.mode]}</p>
   ${P.mode==='speak'&&!SR?`<p class="hint-text" style="color:var(--bad)">This browser can't do speech recognition. Try Chrome, or Safari on iPhone.</p>`:''}
-  ${P.mode==='study'||P.mode==='speak'?'':`<h2>Direction</h2><div class="seg">${DIRS.map(([k,l])=>`<button data-dir="${k}" class="${P.dir===k?'on':''}">${l}</button>`).join('')}</div>`}
+  ${P.mode==='study'||P.mode==='speak'||P.mode==='conj'?'':`<h2>Direction</h2><div class="seg">${DIRS.map(([k,l])=>`<button data-dir="${k}" class="${P.dir===k?'on':''}">${l}</button>`).join('')}</div>`}
   ${P.mode==='speed'||P.mode==='study'?'':`<h2>Round length</h2><div class="seg">${[10,20,30].map(n=>`<button data-len="${n}" class="${P.len===n?'on':''}">${n}</button>`).join('')}</div>`}
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
   <div class="row" style="margin-top:10px"><button class="go" id="read" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">📰 Read aloud</button><button class="go" id="trans" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">🔁 Translate</button></div>
@@ -715,7 +808,9 @@ function renderStudy(say){
     <div class="lang">${esc(deck?deck.name:'')}</div>
     <div class="prompt ${long?'long':''}">${esc(it.es)}</div>
     <div class="back">${esc(it.en)}</div>
+    ${tagHTML(conj(verbOf(it)))}
     <div class="tap">Tap the card to hear it again · repeat it out loud</div>
+    ${conjBlock(it,true)}
   </div>
   <div class="row"><button id="prev" ${ST.i?'':'disabled'}>◀ Back</button><button id="play" class="${ST.auto?'goodb':''}">${ST.auto?'⏸ Pause':'▶ Auto-play'}</button><button class="primary" id="nxt">${ST.i===n-1?'Done':'Next ▶'}</button></div>
   ${ST.i===n-1?`<div class="row"><button class="primary" id="practice">Now practice these →</button></div>`:''}`;
@@ -740,14 +835,27 @@ function start(){
   if(P.mode==='study')return study();
   const mode=P.mode;
   const n=mode==='speed'?40:P.len;
+  if(mode==='conj'){const q=conjQueue(n);if(!q.length){toast('Select a deck with verbs, like Top Verbs');return}
+    R={mode,queue:q,i:0,right:0,total:0,xp:0,combo:0,best:0,missed:[],requeued:new Set(),end:0};return next()}
   const items=pick(n);
   if(!items.length){toast('Pick at least one deck');return}
   R={mode,queue:items.map(it=>({it,dir:dirFor()})),i:0,right:0,total:0,xp:0,combo:0,best:0,missed:[],requeued:new Set(),end:mode==='speed'?Date.now()+60000:0};
   if(mode==='speed'){R.tick=setInterval(()=>{const el=document.getElementById('timer');const left=Math.max(0,Math.ceil((R.end-Date.now())/1000));if(el)el.textContent=left+'s';if(left<=0){clearInterval(R.tick);results()}},250)}
   next();
 }
+function conjQueue(n){
+  let verbs=pool().filter(verbOf);
+  if(!verbs.length)return [];
+  const out=[];
+  for(const it of shuffle(pick(999).filter(verbOf)).slice(0,n)){
+    const inf=verbOf(it),c=conj(inf),tense=Math.random()<.5?'pres':'pret',p=Math.floor(Math.random()*5);
+    const en=it.en.replace(/\s*\(.*?\)/g,'').split('/')[0];
+    out.push({conj:inf,dir:'en2es',it:{id:'conj:'+inf+':'+tense+':'+p,deck:it.deck,type:'word',es:c[tense][p],en:`${inf} (${en}) · ${PERSONS[p]} · ${tense==='pres'?'present':'past'}`}});
+  }
+  return out;
+}
 function q(){return R.queue[R.i]}
-function sides(c){const toEs=c.dir==='en2es';return {prompt:toEs?c.it.en:c.it.es,answer:toEs?c.it.es:c.it.en,pLang:toEs?'English':'Spanish',aLang:toEs?'Spanish':'English',to:toEs?'es':'en'}}
+function sides(c){const toEs=c.dir==='en2es';return {prompt:toEs?c.it.en:c.it.es,answer:toEs?c.it.es:c.it.en,pLang:c.conj?'Conjugate':toEs?'English':'Spanish',aLang:toEs?'Spanish':'English',to:toEs?'es':'en'}}
 function topbar(){
   const pct=R.mode==='speed'?Math.max(0,(R.end-Date.now())/600):100*R.i/R.queue.length;
   return `<div class="topbar"><button class="x" id="quit" aria-label="Quit">✕</button><div class="progress"><i style="width:${pct}%"></i></div>${R.mode==='speed'?`<span class="pill timer" id="timer">${Math.ceil((R.end-Date.now())/1000)}s</span>`:''}<span class="pill">${R.combo>=2?'🔥'+R.combo+' ':''}+${R.xp}</span></div>`;
@@ -765,14 +873,14 @@ function next(){
   const c=q(),s=sides(c);
   if(P.auto&&s.pLang==='Spanish')speak(c.it.es);
   if(R.mode==='cards')renderCard(c,s);
-  else if(R.mode==='type'||R.mode==='speak')renderType(c,s);
+  else if(R.mode==='type'||R.mode==='speak'||R.mode==='conj')renderType(c,s);
   else renderMC(c,s);
 }
 function award(ok,base,c){
   R.total++;
   if(ok){R.right++;R.combo++;R.best=Math.max(R.best,R.combo);const g=base+Math.min(10,R.combo>=3?R.combo:0);R.xp+=g;P.xp+=g;saveP()}
   else{R.combo=0;if(!R.missed.find(m=>m.id===c.it.id))R.missed.push(c.it);
-    if(R.mode!=='speed'&&!R.requeued.has(c.it.id)){R.requeued.add(c.it.id);R.queue.push({it:c.it,dir:c.dir})}}
+    if(R.mode!=='speed'&&!R.requeued.has(c.it.id)){R.requeued.add(c.it.id);R.queue.push(Object.assign({},c))}}
 }
 function bindCommon(c,s){
   document.getElementById('quit').onclick=()=>{clearInterval(R.tick);if(R.total)results();else home()};
@@ -786,8 +894,9 @@ function renderCard(c,s){
   const card=document.getElementById('card');
   card.onclick=()=>{
     if(card.dataset.f)return;card.dataset.f=1;card.classList.add('pop');
-    document.getElementById('backside').innerHTML=`<div class="lang" style="margin-top:10px">${s.aLang}</div><div class="back">${esc(s.answer)}</div>${s.aLang==='Spanish'?`<button class="speak" data-say="1">🔊 Listen</button>`:''}`;
+    document.getElementById('backside').innerHTML=`<div class="lang" style="margin-top:10px">${s.aLang}</div><div class="back">${esc(s.answer)}</div>${s.aLang==='Spanish'?`<button class="speak" data-say="1">🔊 Listen</button>`:''}${c.conj?'':conjBlock(c.it,false)}`;
     app.querySelectorAll('[data-say]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();speak(c.it.es)});
+    app.querySelectorAll('details.cj').forEach(d=>d.onclick=ev=>ev.stopPropagation());
     if(P.auto)speak(c.it.es);
     document.getElementById('btns').innerHTML=`<div class="row"><button class="badb" id="again">Didn't know</button><button class="goodb" id="knew">Knew it</button></div>`;
     document.getElementById('again').onclick=()=>{grade(c.it,false,true);award(false,0,c);R.i++;next()};
@@ -814,7 +923,7 @@ function renderMC(c,s){
     if(s.aLang==='Spanish'||P.auto)speak(c.it.es);
     const fast=R.mode==='speed';
     if(ok||fast){setTimeout(()=>{R.i++;next()},ok?(fast?450:850):1100)}
-    else{document.getElementById('fb').innerHTML=`<div class="fb bad">Not quite. <span class="ans">${esc(c.it.es)} = ${esc(c.it.en)}</span></div><div class="row"><button class="primary" id="nx">Next</button></div>`;document.getElementById('nx').onclick=()=>{R.i++;next()}}
+    else{document.getElementById('fb').innerHTML=`<div class="fb bad">Not quite. <span class="ans">${esc(c.it.es)} = ${esc(c.it.en)}</span>${conjBlock(c.it,false)}</div><div class="row"><button class="primary" id="nx">Next</button></div>`;document.getElementById('nx').onclick=()=>{R.i++;next()}}
   });
 }
 
@@ -846,7 +955,7 @@ function renderType(c,s){
     if(ok&&res.typo)note='<small>Close enough — small spelling slip.</small>';
     const other=s.to==='es'?c.it.en:c.it.es;
     document.getElementById('btns').innerHTML='';
-    document.getElementById('fb').innerHTML=`<div class="fb ${ok?'good':'bad'} ${ok?'pop':'shake'}">${ok?(R.combo>=3?'¡Excelente! 🔥'+R.combo:'¡Correcto!'):'Not quite — here it is:'}<span class="ans">${esc(s.answer)}</span>${note}${s.to==='es'?'':`<small>${esc(other)}</small>`}</div>
+    document.getElementById('fb').innerHTML=`<div class="fb ${ok?'good':'bad'} ${ok?'pop':'shake'}">${ok?(R.combo>=3?'¡Excelente! 🔥'+R.combo:'¡Correcto!'):'Not quite — here it is:'}<span class="ans">${esc(s.answer)}</span>${note}${s.to==='es'||c.conj?'':`<small>${esc(other)}</small>`}${c.conj?conjTable(conj(c.conj)):conjBlock(c.it,false)}</div>
     <div class="row"><button class="speak" data-say="1" style="flex:0 0 auto">🔊</button><button class="primary" id="nx">Next ⏎</button></div>`;
     app.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>speak(c.it.es));
     const nx=document.getElementById('nx');nx.onclick=()=>{R.i++;next()};nx.focus();
@@ -1069,7 +1178,7 @@ function mine(){
 function browse(){
   const decks=allDecks().filter(d=>P.decks.includes(d.id));
   app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px">Selected decks</b></div>
-  ${decks.map(d=>`<h2>${esc(d.name)}</h2><div class="list">${BYDECK[d.id].map(it=>`<div class="li"><div class="grow"><div class="es">${esc(it.es)}</div><div class="en">${esc(it.en)}</div></div><span class="en">${'●'.repeat(box(it))}${'○'.repeat(5-box(it))}</span><button class="speak" data-es="${esc(it.es)}">🔊</button></div>`).join('')}</div>`).join('')||'<p class="center">Select a deck first.</p>'}`;
+  ${decks.map(d=>`<h2>${esc(d.name)}</h2><div class="list">${BYDECK[d.id].map(it=>`<div class="li"><div class="grow"><div class="es">${esc(it.es)}</div><div class="en">${esc(it.en)}</div>${tagHTML(conj(verbOf(it)))}</div><span class="en">${'●'.repeat(box(it))}${'○'.repeat(5-box(it))}</span><button class="speak" data-es="${esc(it.es)}">🔊</button></div>`).join('')}</div>`).join('')||'<p class="center">Select a deck first.</p>'}`;
   app.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.es)speak(b.dataset.es);else if(b.id==='back')home()};
   window.scrollTo(0,0);
 }
@@ -1111,10 +1220,11 @@ async function pullNow(){
     const j=await api({action:'load',token:TOKEN});
     if(!j.ok){setSync('err');return}
     const d=j.data||{};
-    if(!d.profile||d.profile.xp===undefined){await pushNow();return} // first sync: upload this device's progress
+    if(SHARED!==(d.shared||'')){SHARED=d.shared||'';store.set('shared',SHARED);build()}
+    if(!d.profile||d.profile.xp===undefined){await pushNow();if(document.getElementById('go'))home();return} // first sync: upload this device's progress
     APPLYING=true;
-    S=d.srs||{};P=Object.assign({},P,d.profile);MINE=d.mine||'';
-    store.set('srs',S);store.set('profile',P);store.set('mine',MINE);
+    S=d.srs||{};P=Object.assign({},P,d.profile);MINE=d.mine||'';SHARED=d.shared||'';
+    store.set('srs',S);store.set('profile',P);store.set('mine',MINE);store.set('shared',SHARED);
     APPLYING=false;
     build();setSync('ok');
     if(document.getElementById('go'))home();
@@ -1133,7 +1243,7 @@ function loginScreen(msg){
     b.disabled=true;b.textContent='Checking…';err.textContent='';
     try{
       const j=await api({action:'login',user:u.value.trim(),pass:p.value});
-      if(j.ok){TOKEN=j.token;try{localStorage.setItem('palabras.token',TOKEN)}catch(e){}home();pullNow();return}
+      if(j.ok){TOKEN=j.token;try{localStorage.setItem('palabras.token',TOKEN)}catch(e){}store.set('user',j.user||'');store.set('name',j.name||'');home();pullNow();return}
       err.textContent=j.error||'Login failed';
     }catch(e){err.textContent='Could not reach the server. Check your connection and try again.'}
     b.disabled=false;b.textContent='Log in';
@@ -1142,11 +1252,19 @@ function loginScreen(msg){
   [u,p].forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}});
   setTimeout(()=>u.focus(),50);
 }
-function logout(expired){
+async function logout(expired){
   const t=TOKEN;
-  if(t&&!expired){if(isDirty())pushNow(true);try{fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'logout',token:t})})}catch(e){}}
+  try{if(RD.on)stopReading()}catch(e){}
+  if(t&&!expired){
+    app.innerHTML='<p class="center" style="margin-top:30vh">Saving and logging out…</p>';
+    try{if(isDirty())await pushNow()}catch(e){}
+    try{fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'logout',token:t})})}catch(e){}
+  }
   TOKEN=null;try{localStorage.removeItem('palabras.token')}catch(e){}
-  stopReading&&RD.on&&stopReading();
+  if(!expired){ // clear this person's data from the device so the next person starts fresh
+    try{['dirty','srs','profile','mine','shared','user','name','txhist'].forEach(k=>localStorage.removeItem('palabras.'+k))}catch(e){}
+    APPLYING=true;S={};P=Object.assign({},DEFAULT_P);MINE='';SHARED='';TX.hist=[];APPLYING=false;build();
+  }
   loginScreen(expired?'Your session expired. Please log in again.':'');
 }
 document.addEventListener('visibilitychange',()=>{
