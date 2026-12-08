@@ -91,6 +91,11 @@ textarea{width:100%;min-height:230px;padding:12px;border-radius:14px;border:2px 
 <main id="app"></main>
 <div class="toast" id="toast"></div>
 <script>
+/* ================= CONFIG =================
+   Paste your Apps Script web app URL (ends in /exec) to turn on login + cloud sync.
+   Leave empty to run without login (progress stays in this browser only). */
+const API_URL = '';
+
 /* ================= VOCABULARY =================
    Format: español|english   ("/" separates accepted alternatives,
    "(...)" in English is a hint shown in the prompt, not required in answers) */
@@ -537,8 +542,10 @@ Agua y descanso.|Water and rest.
 /* ================= STORAGE ================= */
 const store={
   get(k,d){try{const v=localStorage.getItem('palabras.'+k);return v?JSON.parse(v):d}catch(e){return d}},
-  set(k,v){try{localStorage.setItem('palabras.'+k,JSON.stringify(v))}catch(e){}}
+  set(k,v){try{localStorage.setItem('palabras.'+k,JSON.stringify(v))}catch(e){}if(!APPLYING&&SYNC_KEYS.includes(k))markDirty()}
 };
+let APPLYING=false;
+const SYNC_KEYS=['profile','srs','mine'];
 let S=store.get('srs',{});
 let P=Object.assign({xp:0,days:0,last:null,decks:['verbs','little','convo'],dir:'mix',mode:'type',len:10,voice:'latam',auto:true},store.get('profile',{}));
 let MINE=store.get('mine','');
@@ -657,7 +664,7 @@ function home(){
   const decks=allDecks();
   const total=ITEMS.length,mastered=ITEMS.filter(it=>box(it)>=4).length;
   app.innerHTML=`
-  <h1>Pala<span>bras</span></h1><p class="sub">Spanish word recall, every day</p>
+  <h1>Pala<span>bras</span></h1><p class="sub">Spanish word recall, every day<span id="sync" style="float:right;font-size:12px;margin-top:3px">${syncLabel()}</span></p>
   <div class="stats"><div><b>${P.xp}</b><span>XP</span></div><div><b>${streak()}🔥</b><span>day streak</span></div><div><b>${mastered}</b><span>of ${total} mastered</span></div></div>
   <h2>Decks</h2>
   <div class="decks">${decks.map(d=>{const its=BYDECK[d.id]||[];const m=its.filter(it=>box(it)>=4).length;const pct=its.length?Math.round(100*its.reduce((a,it)=>a+box(it),0)/(5*its.length)):0;return `<button class="deck ${P.decks.includes(d.id)?'on':''}" data-deck="${d.id}"><div class="n">${esc(d.name)}</div><div class="c">${its.length} ${d.type==='phrase'?'phrases':'items'} · ${m} mastered</div><div class="bar"><i style="width:${pct}%"></i></div></button>`}).join('')}</div>
@@ -668,7 +675,7 @@ function home(){
   ${P.mode==='speed'||P.mode==='study'?'':`<h2>Round length</h2><div class="seg">${[10,20,30].map(n=>`<button data-len="${n}" class="${P.len===n?'on':''}">${n}</button>`).join('')}</div>`}
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
   <div class="row" style="margin-top:10px"><button class="go" id="read" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">📰 Read aloud</button><button class="go" id="trans" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">🔁 Translate</button></div>
-  <div class="links"><button id="mine">My words</button><button id="voice">Voice: ${P.voice==='spain'?'Spain':'Latin America'}</button><button id="auto">Auto-speak: ${P.auto?'on':'off'}</button><button id="browse">Browse words</button><button id="reset">Reset progress</button></div>`;
+  <div class="links"><button id="mine">My words</button><button id="voice">Voice: ${P.voice==='spain'?'Spain':'Latin America'}</button><button id="auto">Auto-speak: ${P.auto?'on':'off'}</button><button id="browse">Browse words</button><button id="reset">Reset progress</button>${API_URL?'<button id="logout">Log out</button>':''}</div>`;
   app.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.deck){const id=b.dataset.deck;P.decks=P.decks.includes(id)?P.decks.filter(x=>x!==id):P.decks.concat(id);saveP();home()}
@@ -682,7 +689,8 @@ function home(){
     else if(b.id==='browse')browse();
     else if(b.id==='voice'){P.voice=P.voice==='spain'?'latam':'spain';saveP();home();speak('Hola, ¿cómo estás?')}
     else if(b.id==='auto'){P.auto=!P.auto;saveP();home()}
-    else if(b.id==='reset'){if(confirm('Reset all progress and XP?')){S={};saveS();P.xp=0;P.days=0;P.last=null;saveP();home()}}
+    else if(b.id==='reset'){if(confirm('Reset all progress and XP?')){REPLACE_NEXT=true;S={};saveS();P.xp=0;P.days=0;P.last=null;saveP();home()}}
+    else if(b.id==='logout'){if(confirm('Log out on this device?'))logout(false)}
   };
   window.scrollTo(0,0);
 }
@@ -1066,7 +1074,89 @@ function browse(){
   window.scrollTo(0,0);
 }
 
-home();
+/* ================= LOGIN + CLOUD SYNC (Apps Script) ================= */
+let TOKEN=null;try{TOKEN=localStorage.getItem('palabras.token')}catch(e){}
+let syncTimer=null,syncState='',pushing=null,REPLACE_NEXT=false,DIRTY_VER=0;
+function syncLabel(){if(!API_URL||!TOKEN)return '';return {saving:'☁️ Saving…',ok:'☁️ Synced',offline:'☁️ Offline, will sync',err:'⚠️ Not synced'}[syncState]||'☁️'}
+function setSync(s){syncState=s;const el=document.getElementById('sync');if(el)el.textContent=syncLabel()}
+async function api(body){
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!j.ok&&j.error==='auth'){logout(true);throw new Error('auth')}
+  return j;
+}
+function isDirty(){try{return localStorage.getItem('palabras.dirty')==='1'}catch(e){return false}}
+function markDirty(){if(!API_URL||!TOKEN)return;DIRTY_VER++;try{localStorage.setItem('palabras.dirty','1')}catch(e){}clearTimeout(syncTimer);syncTimer=setTimeout(()=>pushNow(),3000)}
+function payload(lite){const meta={};if(!lite)for(const it of ITEMS)if(S[it.id])meta[it.id]=[it.deck,it.es,it.en];return {profile:P,srs:S,mine:MINE,meta,replace:REPLACE_NEXT}}
+function pushNow(keepalive){
+  if(!API_URL||!TOKEN)return Promise.resolve();
+  clearTimeout(syncTimer);
+  if(keepalive){try{fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'save',token:TOKEN,data:payload(true)}),keepalive:true})}catch(e){}return Promise.resolve()}
+  if(pushing)return pushing;
+  setSync('saving');
+  const wasReplace=REPLACE_NEXT,ver=DIRTY_VER;
+  pushing=(async()=>{
+    try{const j=await api({action:'save',token:TOKEN,data:payload()});
+      if(j.ok){if(wasReplace)REPLACE_NEXT=false;if(ver===DIRTY_VER){try{localStorage.removeItem('palabras.dirty')}catch(e){}}else syncTimer=setTimeout(()=>pushNow(),1500);setSync('ok')}else setSync('err')}
+    catch(e){setSync(navigator.onLine===false?'offline':'err')}
+    finally{pushing=null}
+  })();
+  return pushing;
+}
+async function pullNow(){
+  if(!API_URL||!TOKEN)return;
+  try{
+    if(isDirty())await pushNow();
+    setSync('saving');
+    const j=await api({action:'load',token:TOKEN});
+    if(!j.ok){setSync('err');return}
+    const d=j.data||{};
+    if(!d.profile||d.profile.xp===undefined){await pushNow();return} // first sync: upload this device's progress
+    APPLYING=true;
+    S=d.srs||{};P=Object.assign({},P,d.profile);MINE=d.mine||'';
+    store.set('srs',S);store.set('profile',P);store.set('mine',MINE);
+    APPLYING=false;
+    build();setSync('ok');
+    if(document.getElementById('go'))home();
+  }catch(e){APPLYING=false;if(TOKEN)setSync(navigator.onLine===false?'offline':'err')}
+}
+function loginScreen(msg){
+  app.onclick=null;
+  app.innerHTML=`<div style="margin-top:10vh"><h1>Pala<span>bras</span></h1><p class="sub">Log in to practice and sync your progress</p>
+  <input class="answer" id="lu" placeholder="Username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:28px">
+  <input class="answer" id="lp" type="password" placeholder="Password" autocomplete="current-password" style="margin-top:10px">
+  <button class="go" id="lb">Log in</button>
+  <p class="hint-text" id="lerr" style="color:var(--bad);text-align:center">${esc(msg||'')}</p></div>`;
+  const u=document.getElementById('lu'),p=document.getElementById('lp'),b=document.getElementById('lb'),err=document.getElementById('lerr');
+  const go=async()=>{
+    if(!u.value.trim()||!p.value){(u.value.trim()?p:u).focus();return}
+    b.disabled=true;b.textContent='Checking…';err.textContent='';
+    try{
+      const j=await api({action:'login',user:u.value.trim(),pass:p.value});
+      if(j.ok){TOKEN=j.token;try{localStorage.setItem('palabras.token',TOKEN)}catch(e){}home();pullNow();return}
+      err.textContent=j.error||'Login failed';
+    }catch(e){err.textContent='Could not reach the server. Check your connection and try again.'}
+    b.disabled=false;b.textContent='Log in';
+  };
+  b.onclick=go;
+  [u,p].forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}});
+  setTimeout(()=>u.focus(),50);
+}
+function logout(expired){
+  const t=TOKEN;
+  if(t&&!expired){if(isDirty())pushNow(true);try{fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'logout',token:t})})}catch(e){}}
+  TOKEN=null;try{localStorage.removeItem('palabras.token')}catch(e){}
+  stopReading&&RD.on&&stopReading();
+  loginScreen(expired?'Your session expired. Please log in again.':'');
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!API_URL||!TOKEN)return;
+  if(document.visibilityState==='hidden'){if(isDirty())pushNow(true)}
+  else pullNow();
+});
+
+if(API_URL&&!TOKEN)loginScreen();
+else{home();pullNow()}
 </script>
 </body>
 </html>
