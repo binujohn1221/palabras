@@ -1006,7 +1006,14 @@ function translator(){
       <div class="lang">${L[to]}</div>
       <div style="font-size:23px;font-weight:700;line-height:1.35;color:var(--teal)">${esc(result)}</div>
       <div class="row" style="width:100%;margin-top:6px"><button class="speak" id="say" style="margin:0">🔊 Hear the Spanish</button><button class="speak" id="save" style="margin:0">⭐ Save to My words</button></div>
-    </div>`;
+    </div>
+    <div class="row"><button class="primary" id="ask">✍️ ${from==='es'?'Ask Claude to correct my Spanish':'Ask Claude how to say it naturally'}</button></div>`;
+    document.getElementById('ask').onclick=()=>{
+      const q=from==='es'
+        ?`I'm learning Spanish. Please correct this sentence I wrote. Show the corrected version, briefly explain each mistake, and give a more natural way a native speaker would say it:\n\n"${es}"`
+        :`I'm learning Spanish. How would a native speaker say this naturally in Spanish? Give a casual and a polite version, with a short note on any tricky words:\n\n"${en}"`;
+      window.open('https://claude.ai/new?q='+encodeURIComponent(q),'_blank');
+    };
     document.getElementById('say').onclick=()=>speak(es);
     document.getElementById('save').onclick=()=>addToMine(es,en);
     if(from==='en')speak(es);
