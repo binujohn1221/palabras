@@ -667,7 +667,7 @@ function home(){
   ${P.mode==='study'||P.mode==='speak'?'':`<h2>Direction</h2><div class="seg">${DIRS.map(([k,l])=>`<button data-dir="${k}" class="${P.dir===k?'on':''}">${l}</button>`).join('')}</div>`}
   ${P.mode==='speed'||P.mode==='study'?'':`<h2>Round length</h2><div class="seg">${[10,20,30].map(n=>`<button data-len="${n}" class="${P.len===n?'on':''}">${n}</button>`).join('')}</div>`}
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
-  <button class="go" id="read" style="background:var(--teal);margin-top:10px;font-size:17px">📰 Read aloud &amp; translate</button>
+  <div class="row" style="margin-top:10px"><button class="go" id="read" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">📰 Read aloud</button><button class="go" id="trans" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">🔁 Translate</button></div>
   <div class="links"><button id="mine">My words</button><button id="voice">Voice: ${P.voice==='spain'?'Spain':'Latin America'}</button><button id="auto">Auto-speak: ${P.auto?'on':'off'}</button><button id="browse">Browse words</button><button id="reset">Reset progress</button></div>`;
   app.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
@@ -677,6 +677,7 @@ function home(){
     else if(b.dataset.len){P.len=+b.dataset.len;saveP();home()}
     else if(b.id==='go')start();
     else if(b.id==='read')readAloud();
+    else if(b.id==='trans')translator();
     else if(b.id==='mine')mine();
     else if(b.id==='browse')browse();
     else if(b.id==='voice'){P.voice=P.voice==='spain'?'latam':'spain';saveP();home();speak('Hola, ¿cómo estás?')}
@@ -884,18 +885,20 @@ function results(){
 }
 
 /* ================= TRANSLATION ================= */
-let TR=null,TRtried=false;
-async function translate(text){
+const TRS={},TRtried={};
+async function translate(text,from='es',to='en'){
+  const key=from+'>'+to;
   // 1) Chrome's built-in on-device translator, when available (free, private)
   try{
-    if(!TRtried&&'Translator' in self){TRtried=true;const a=await Translator.availability({sourceLanguage:'es',targetLanguage:'en'});if(a&&a!=='unavailable')TR=await Translator.create({sourceLanguage:'es',targetLanguage:'en'})}
-    if(TR)return await TR.translate(text);
-  }catch(e){TR=null}
+    if(!TRtried[key]&&'Translator' in self){TRtried[key]=true;const a=await Translator.availability({sourceLanguage:from,targetLanguage:to});if(a&&a!=='unavailable')TRS[key]=await Translator.create({sourceLanguage:from,targetLanguage:to})}
+    if(TRS[key])return await TRS[key].translate(text);
+  }catch(e){TRS[key]=null}
   // 2) MyMemory free translation API (no key needed)
   const parts=text.match(/[^.!?]{1,400}[.!?]*|.{1,400}/g)||[text];
   const out=[];
   for(const p of parts){
-    const url='https://api.mymemory.translated.net/get?langpair=es|en&q='+encodeURIComponent(p.trim())+(P.email?'&de='+encodeURIComponent(P.email):'');
+    if(!p.trim())continue;
+    const url='https://api.mymemory.translated.net/get?langpair='+from+'|'+to+'&q='+encodeURIComponent(p.trim())+(P.email?'&de='+encodeURIComponent(P.email):'');
     const r=await fetch(url);const j=await r.json();
     if(j.responseStatus&&+j.responseStatus!==200)throw new Error(j.responseDetails||'Translation limit reached');
     out.push(j.responseData.translatedText);
@@ -970,6 +973,71 @@ function startReading(){
 }
 function stopReading(){RD.on=false;if(RD.rec){try{RD.rec.stop()}catch(e){}}setMicBtn()}
 function setMicBtn(){const b=document.getElementById('mic');if(b){b.textContent=RD.on?'⏹ Stop':'🎤 Start reading';b.style.background=RD.on?'var(--bad)':''}}
+
+/* ================= TRANSLATE ================= */
+let TX={from:store.get('txfrom','en'),hist:store.get('txhist',[]),last:null};
+function addToMine(es,en){
+  es=es.trim().replace(/\s+/g,' ');en=en.trim().replace(/\s+/g,' ');
+  if(!es||!en)return;
+  if(MINE.split('\n').some(l=>l.split('=')[0].trim().toLowerCase()===es.toLowerCase())){toast('Already in My words');return}
+  MINE=(MINE.trim()?MINE.trim()+'\n':'')+es+' = '+en;store.set('mine',MINE);build();
+  if(!P.decks.includes('mine')){P.decks.push('mine');saveP()}
+  toast('Saved to My words');
+}
+function translator(){
+  app.onclick=null;
+  const from=TX.from,to=from==='en'?'es':'en';
+  const L={en:'English',es:'Spanish'};
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Translate</b></div>
+  <div class="seg" style="margin-top:14px"><button data-from="en" class="${from==='en'?'on':''}">English → Spanish</button><button data-from="es" class="${from==='es'?'on':''}">Spanish → English</button></div>
+  <p class="hint-text">${from==='en'?'How do I say…? Type or speak English and get the Spanish.':'Check your Spanish: type or say a sentence and see what it means in English. If it matches what you meant, you said it right.'}</p>
+  <textarea id="src" style="min-height:110px;margin-top:10px;font:18px/1.4 system-ui,sans-serif" placeholder="${from==='en'?'e.g. Where can I buy wood screws?':'e.g. Esto es muy útil'}" autocapitalize="sentences"></textarea>
+  ${from==='es'?`<div class="accents">${['á','é','í','ó','ú','ñ','¿','¡'].map(ch=>`<button data-ch="${ch}">${ch}</button>`).join('')}</div>`:''}
+  <div class="row">${SR?`<button id="mic">🎤 Speak ${L[from]}</button>`:''}<button class="primary" id="go">Translate</button></div>
+  <div id="out"></div>
+  ${TX.hist.length?`<h2>Recent</h2><div class="list" id="hist">${TX.hist.map((h,i)=>`<div class="li" data-h="${i}" style="cursor:pointer"><div class="grow"><div class="es">${esc(h.es)}</div><div class="en">${esc(h.en)}</div></div><button class="speak" data-es="${esc(h.es)}">🔊</button></div>`).join('')}</div><div class="links"><button id="clearh">Clear history</button></div>`:''}`;
+  const src=document.getElementById('src'),out=document.getElementById('out');
+  document.getElementById('back').onclick=()=>{try{REC&&REC.abort()}catch(e){}home()};
+  app.querySelectorAll('[data-from]').forEach(b=>b.onclick=()=>{TX.from=b.dataset.from;store.set('txfrom',TX.from);translator()});
+  app.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{const p=src.selectionStart??src.value.length;src.value=src.value.slice(0,p)+b.dataset.ch+src.value.slice(src.selectionEnd??p);src.focus();src.setSelectionRange(p+1,p+1)});
+  const show=(es,en)=>{
+    const result=from==='en'?es:en;
+    out.innerHTML=`<div class="card pop" style="min-height:0;align-items:flex-start;text-align:left;padding:18px">
+      <div class="lang">${L[to]}</div>
+      <div style="font-size:23px;font-weight:700;line-height:1.35;color:var(--teal)">${esc(result)}</div>
+      <div class="row" style="width:100%;margin-top:6px"><button class="speak" id="say" style="margin:0">🔊 Hear the Spanish</button><button class="speak" id="save" style="margin:0">⭐ Save to My words</button></div>
+    </div>`;
+    document.getElementById('say').onclick=()=>speak(es);
+    document.getElementById('save').onclick=()=>addToMine(es,en);
+    if(from==='en')speak(es);
+  };
+  const run=async()=>{
+    const t=src.value.trim();if(!t){src.focus();return}
+    out.innerHTML='<p class="hint-text">Translating…</p>';
+    try{
+      const r=(await translate(t,from,to)).trim();
+      const es=from==='es'?t:r,en=from==='es'?r:t;
+      show(es,en);
+      TX.hist=[{es,en}].concat(TX.hist.filter(h=>h.es!==es)).slice(0,20);store.set('txhist',TX.hist);
+    }catch(err){out.innerHTML=`<div class="fb bad">Could not translate: ${esc(err.message)}</div>`}
+  };
+  document.getElementById('go').onclick=run;
+  src.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();run()}};
+  const mic=document.getElementById('mic');
+  if(mic)mic.onclick=()=>{
+    try{speechSynthesis.cancel()}catch(e){}
+    mic.textContent='🔴 Listening…';mic.disabled=true;
+    const lang=from==='es'?(P.voice==='spain'?'es-ES':'es-MX'):'en-US';
+    listen(lang,alts=>{const t=alts[0]||'';src.value=(src.value.trim()?src.value.trim()+' ':'')+t;run()},err=>{
+      mic.disabled=false;mic.textContent='🎤 Speak '+L[from];
+      if(err==='not-allowed'||err==='service-not-allowed')toast('Microphone blocked — allow mic access for this site');
+      else if(err==='nothing'||err==='no-speech')toast('Didn’t catch that — try again');
+    });
+  };
+  const hist=document.getElementById('hist');
+  if(hist)hist.onclick=e=>{const sp=e.target.closest('[data-es]');if(sp){e.stopPropagation();speak(sp.dataset.es);return}const row=e.target.closest('[data-h]');if(row){const h=TX.hist[+row.dataset.h];src.value=from==='en'?h.en:h.es;show(h.es,h.en);window.scrollTo({top:0,behavior:'smooth'})}};
+  const ch=document.getElementById('clearh');if(ch)ch.onclick=()=>{TX.hist=[];store.set('txhist',[]);translator()};
+}
 
 /* ================= MY WORDS ================= */
 function mine(){
