@@ -859,6 +859,7 @@ function home(){
   <p class="hint-text">${MODEHINT[P.mode]}</p>
   ${P.mode==='speak'&&!SR?`<p class="hint-text" style="color:var(--bad)">This browser can't do speech recognition. Try Chrome, or Safari on iPhone.</p>`:''}
   ${P.mode==='study'||P.mode==='speak'||P.mode==='conj'?'':`<h2>Direction</h2><div class="seg">${DIRS.map(([k,l])=>`<button data-dir="${k}" class="${P.dir===k?'on':''}">${l}</button>`).join('')}</div>`}
+  ${P.mode==='study'?`<h2>Order</h2><div class="seg">${[['shuffle','🔀 Shuffled'],['weak','Weakest first'],['deck','Deck order']].map(([k,l])=>`<button data-order="${k}" class="${(P.studyOrder||'shuffle')===k?'on':''}">${l}</button>`).join('')}</div>`:''}
   ${P.mode==='speed'||P.mode==='study'?'':`<h2>Round length</h2><div class="seg">${[10,20,30].map(n=>`<button data-len="${n}" class="${P.len===n?'on':''}">${n}</button>`).join('')}</div>`}
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
   <div class="row" style="margin-top:10px"><button class="go" id="read" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">📰 Read aloud</button><button class="go" id="trans" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">🔁 Translate</button></div>
@@ -869,6 +870,7 @@ function home(){
     else if(b.dataset.mode){P.mode=b.dataset.mode;saveP();home()}
     else if(b.dataset.dir){P.dir=b.dataset.dir;saveP();home()}
     else if(b.dataset.len){P.len=+b.dataset.len;saveP();home()}
+    else if(b.dataset.order){P.studyOrder=b.dataset.order;saveP();home()}
     else if(b.id==='go')start();
     else if(b.id==='read')readAloud();
     else if(b.id==='trans')translator();
@@ -887,7 +889,10 @@ let R=null;
 /* ================= STUDY ================= */
 let ST=null;
 function study(){
-  const list=pool();
+  const o=P.studyOrder||'shuffle';
+  let list=pool();
+  if(o==='shuffle')list=shuffle(list.slice());
+  else if(o==='weak')list=shuffle(list.slice()).sort((a,b)=>box(a)-box(b));
   if(!list.length){toast('Pick at least one deck');return}
   ST={list,i:0,auto:false,timer:null};
   renderStudy(true);
