@@ -1446,6 +1446,17 @@ function showPublicKey(pubStr,fresh){
   document.getElementById('back').onclick=library;
   document.getElementById('cp').onclick=async()=>{const t=document.getElementById('pk');try{await navigator.clipboard.writeText(t.value);toast('Copied')}catch(e){t.select();document.execCommand&&document.execCommand('copy');toast('Copied')}};
 }
+function niceDate(d){
+  const t=new Date(),y=new Date(Date.now()-864e5),f=x=>x.toLocaleDateString('en-CA');
+  if(d===f(t))return 'Today';if(d===f(y))return 'Yesterday';
+  const dt=new Date(d+'T12:00:00');if(isNaN(dt))return d||'Undated';
+  return dt.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:dt.getFullYear()===t.getFullYear()?undefined:'numeric'});
+}
+function groupByDate(list,src,item){
+  const groups={};for(const r of list){(groups[r.date||'']=groups[r.date||'']||[]).push(r)}
+  const open=store.get('ropen_'+src,null);
+  return Object.keys(groups).sort().reverse().map((d,i)=>`<details class="cj rgroup" data-d="${esc(d)}" data-src="${src}" ${(open?open.includes(d):i===0)?'open':''} style="margin-top:12px"><summary style="text-align:left;font-size:15px">${esc(niceDate(d))} <span style="color:var(--muted);font-weight:400">· ${groups[d].length}</span></summary>${groups[d].map(r=>item(r,src)).join('')}</details>`).join('');
+}
 function myReadings(){return store.get('myreadings',[])}
 async function library(){
   stopPlay();
@@ -1460,12 +1471,13 @@ async function library(){
   <div class="row"><button id="paste">📋 Paste your own Spanish text</button></div>
   ${READ_STATE==='nokey'?(API_URL&&TOKEN?`<div class="fb bad" style="color:var(--ink)">🔒 Readings are encrypted. This one-time setup creates the key that unlocks them.<div class="row"><button class="primary" id="setup">🔑 Set up encryption</button></div></div>`:'<p class="center" style="margin-top:20px">Log in to open readings.</p>'):''}
   ${READ_STATE==='partial'?'<p class="hint-text" style="color:var(--bad)">Some readings could not be opened with this key.</p>':''}
-  ${list.length?`<h2>Library</h2>${list.map(r=>item(r,'lib')).join('')}`:READ_STATE==='nokey'?'':'<p class="center" style="margin-top:20px">No readings yet. Ask Claude in your chat for one!</p>'}
+  ${list.length?`<h2>Library</h2>${groupByDate(list,'lib',item)}`:READ_STATE==='nokey'?'':'<p class="center" style="margin-top:20px">No readings yet. Ask Claude in your chat for one!</p>'}
   ${store.get('rpub','')?'<div class="links"><button id="showpub">Show my public key</button></div>':''}
-  ${mine.length?`<h2>Your texts</h2>${mine.map(r=>item(r,'mine')).join('')}`:''}`;
+  ${mine.length?`<h2>Your texts</h2>${groupByDate(mine,'mine',item)}`:''}`;
   document.getElementById('back').onclick=home;
   document.getElementById('paste').onclick=pasteReading;
   if(document.getElementById('setup'))document.getElementById('setup').onclick=setupEncryption;
+  app.querySelectorAll('details.rgroup').forEach(d=>d.addEventListener('toggle',()=>{const src=d.dataset.src;store.set('ropen_'+src,[...app.querySelectorAll('details.rgroup[data-src="'+src+'"]')].filter(x=>x.open).map(x=>x.dataset.d))}));
   if(document.getElementById('showpub'))document.getElementById('showpub').onclick=()=>showPublicKey(store.get('rpub',''),false);
   app.querySelectorAll('.libitem').forEach(b=>b.onclick=()=>{const src=b.dataset.src==='mine'?myReadings():READINGS;const r=src.find(x=>x.id===b.dataset.r);if(r)reader(r,b.dataset.src==='mine')});
   window.scrollTo(0,0);
