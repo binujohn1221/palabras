@@ -1390,10 +1390,61 @@ function translator(){
 }
 
 /* ================= READING ================= */
-let READINGS=null,RV={rd:null,mode:store.get('rmode','es'),slow:store.get('rslow',false),playing:false,rec:null,recIdx:-1,heard:''};
+let READINGS=null,READ_STATE='',RKEY=null,RV={rd:null,mode:store.get('rmode','es'),slow:store.get('rslow',false),playing:false,rec:null,recIdx:-1,heard:''};
+/* Readings on GitHub are encrypted (RSA-OAEP key wraps a per-reading AES-GCM key).
+   The private key is kept in Apps Script and handed out only after login. */
+const b64d=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function readingKey(){
+  if(RKEY)return RKEY;
+  let jwk=store.get('rkey',null);
+  if(!jwk&&API_URL&&TOKEN){const j=await api({action:'readkey',token:TOKEN});if(j.ok&&j.key){jwk=JSON.parse(j.key);store.set('rkey',jwk)}}
+  if(!jwk)return null;
+  RKEY=await crypto.subtle.importKey('jwk',jwk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
+  return RKEY;
+}
+async function decryptReading(env,key){
+  const raw=await crypto.subtle.decrypt({name:'RSA-OAEP'},key,b64d(env.ek));
+  const aes=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(env.iv)},aes,b64d(env.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+const RCACHE={};
 async function loadReadings(){
-  try{const r=await fetch('readings.json?v='+Date.now());if(!r.ok)throw 0;READINGS=await r.json()}catch(e){if(!READINGS)READINGS=[]}
+  READ_STATE='ok';
+  let key=null;try{key=await readingKey()}catch(e){}
+  if(!key){READINGS=[];READ_STATE='nokey';return READINGS}
+  let idx;
+  try{const r=await fetch('readings/index.json?v='+Date.now());if(!r.ok)throw 0;idx=await r.json()}catch(e){READINGS=[];READ_STATE='none';return READINGS}
+  const out=await Promise.all(idx.map(async it=>{
+    const ck=it.file+'@'+(it.v||1);if(RCACHE[ck])return RCACHE[ck];
+    try{const r=await fetch('readings/'+it.file+'?v='+(it.v||1));const d=await decryptReading(await r.json(),key);RCACHE[ck]=d;return d}catch(e){return null}}));
+  READINGS=out.filter(Boolean);if(out.some(x=>!x))READ_STATE='partial';
   return READINGS;
+}
+async function setupEncryption(){
+  app.onclick=null;
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Set up encryption</b></div><p class="hint-text" id="st">Creating your keys…</p>`;
+  document.getElementById('back').onclick=library;
+  try{
+    const kp=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+    const priv=await crypto.subtle.exportKey('jwk',kp.privateKey),pub=await crypto.subtle.exportKey('jwk',kp.publicKey);
+    const j=await api({action:'setkey',token:TOKEN,key:JSON.stringify(priv)});
+    if(!j.ok){document.getElementById('st').textContent='Could not save the key: '+(j.error||'error')+(j.error==='unknown action'?' — update Code.gs and redeploy first.':'');return}
+    store.set('rkey',priv);RKEY=null;
+    const pubStr=JSON.stringify({kty:pub.kty,e:pub.e,n:pub.n,alg:pub.alg});
+    store.set('rpub',pubStr);
+    showPublicKey(pubStr,true);
+  }catch(e){document.getElementById('st').textContent='Something went wrong: '+e.message}
+}
+function showPublicKey(pubStr,fresh){
+  app.onclick=null;
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Your public key</b></div>
+  ${fresh?'<div class="fb good">✅ Encryption is set up. The private key is saved in your Apps Script, not on GitHub.</div>':''}
+  <p class="hint-text">Copy this <b>public</b> key and paste it to Claude in your chat. It's safe to share: it can only lock readings, not open them.</p>
+  <textarea id="pk" readonly style="min-height:160px;font-size:12px">${esc(pubStr)}</textarea>
+  <div class="row"><button class="primary" id="cp">📋 Copy public key</button></div>`;
+  document.getElementById('back').onclick=library;
+  document.getElementById('cp').onclick=async()=>{const t=document.getElementById('pk');try{await navigator.clipboard.writeText(t.value);toast('Copied')}catch(e){t.select();document.execCommand&&document.execCommand('copy');toast('Copied')}};
 }
 function myReadings(){return store.get('myreadings',[])}
 async function library(){
@@ -1407,10 +1458,15 @@ async function library(){
   app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Reading</b></div>
   <p class="hint-text">Read longer Spanish texts with English alongside. Want a new one? Ask Claude in your chat, e.g. <i>"Add a Palabras reading about…"</i></p>
   <div class="row"><button id="paste">📋 Paste your own Spanish text</button></div>
-  ${list.length?`<h2>Library</h2>${list.map(r=>item(r,'lib')).join('')}`:'<p class="center" style="margin-top:20px">No readings found. (Readings load from your GitHub site.)</p>'}
+  ${READ_STATE==='nokey'?(API_URL&&TOKEN?`<div class="fb bad" style="color:var(--ink)">🔒 Readings are encrypted. This one-time setup creates the key that unlocks them.<div class="row"><button class="primary" id="setup">🔑 Set up encryption</button></div></div>`:'<p class="center" style="margin-top:20px">Log in to open readings.</p>'):''}
+  ${READ_STATE==='partial'?'<p class="hint-text" style="color:var(--bad)">Some readings could not be opened with this key.</p>':''}
+  ${list.length?`<h2>Library</h2>${list.map(r=>item(r,'lib')).join('')}`:READ_STATE==='nokey'?'':'<p class="center" style="margin-top:20px">No readings yet. Ask Claude in your chat for one!</p>'}
+  ${store.get('rpub','')?'<div class="links"><button id="showpub">Show my public key</button></div>':''}
   ${mine.length?`<h2>Your texts</h2>${mine.map(r=>item(r,'mine')).join('')}`:''}`;
   document.getElementById('back').onclick=home;
   document.getElementById('paste').onclick=pasteReading;
+  if(document.getElementById('setup'))document.getElementById('setup').onclick=setupEncryption;
+  if(document.getElementById('showpub'))document.getElementById('showpub').onclick=()=>showPublicKey(store.get('rpub',''),false);
   app.querySelectorAll('.libitem').forEach(b=>b.onclick=()=>{const src=b.dataset.src==='mine'?myReadings():READINGS;const r=src.find(x=>x.id===b.dataset.r);if(r)reader(r,b.dataset.src==='mine')});
   window.scrollTo(0,0);
 }
@@ -1611,8 +1667,8 @@ async function logout(expired){
   }
   TOKEN=null;try{localStorage.removeItem('palabras.token')}catch(e){}
   if(!expired){ // clear this person's data from the device so the next person starts fresh
-    try{['dirty','srs','profile','mine','shared','user','name','txhist'].forEach(k=>localStorage.removeItem('palabras.'+k))}catch(e){}
-    APPLYING=true;S={};P=Object.assign({},DEFAULT_P);MINE='';SHARED='';TX.hist=[];APPLYING=false;build();
+    try{['dirty','srs','profile','mine','shared','user','name','txhist','rkey'].forEach(k=>localStorage.removeItem('palabras.'+k))}catch(e){}
+    RKEY=null;READINGS=null;APPLYING=true;S={};P=Object.assign({},DEFAULT_P);MINE='';SHARED='';TX.hist=[];APPLYING=false;build();
   }
   loginScreen(expired?'Your session expired. Please log in again.':'');
 }

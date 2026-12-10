@@ -54,6 +54,8 @@ function doPost(e) {
     if (req.action === 'load') return json({ ok: true, data: loadData(user) });
     if (req.action === 'save') return json(saveData(user, req.data || {}));
     if (req.action === 'logout') { dropToken(req.token); return json({ ok: true }); }
+    if (req.action === 'readkey') return json({ ok: true, key: PropertiesService.getScriptProperties().getProperty('READING_KEY') });
+    if (req.action === 'setkey') return json(setReadingKey(req.key));
     return json({ ok: false, error: 'unknown action' });
   } catch (err) {
     return json({ ok: false, error: String((err && err.message) || err) });
@@ -138,6 +140,22 @@ function withLock(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try { return fn(); } finally { lock.releaseLock(); }
+}
+
+/* ---------------- Reading encryption key ----------------
+ * Readings on GitHub are encrypted. The private key that unlocks them is created
+ * in your browser (Reading → Set up encryption) and kept here, in Script properties
+ * as READING_KEY. Only logged-in users can get it. It can be set once; to replace it,
+ * delete READING_KEY in Project Settings → Script properties first.
+ */
+function setReadingKey(key) {
+  return withLock(() => {
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('READING_KEY')) return { ok: false, error: 'A reading key is already set' };
+    if (!key || typeof key !== 'string' || key.length > 10000) return { ok: false, error: 'bad key' };
+    props.setProperty('READING_KEY', key);
+    return { ok: true };
+  });
 }
 
 /* ---------------- Sheet helpers ---------------- */
