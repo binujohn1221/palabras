@@ -85,6 +85,22 @@ textarea{width:100%;min-height:230px;padding:12px;border-radius:14px;border:2px 
 .pop{animation:pop .25s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shake .25s}
+.rd{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px;box-shadow:var(--shadow);transition:border-color .2s}
+.rd.playing{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal)}
+.rd .es{font-size:19px;line-height:1.55}
+.rd .en{font-size:16px;line-height:1.5;color:var(--teal);margin-top:8px}
+.rd .es span{border-radius:4px;cursor:pointer}
+.rd .es span.hit{background:var(--good-bg);color:var(--good)}
+.rd .es span.miss{background:var(--bad-bg);color:var(--bad)}
+.rd .tools{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.rd .tools button{padding:6px 12px;border-radius:999px;background:var(--chip);font-size:14px}
+.rd .reveal{font-size:13px;color:var(--muted);margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:14px;text-align:left}
+.chips button i{font-style:normal;color:var(--muted)}
+.libitem{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:8px;box-shadow:var(--shadow)}
+.libitem .t{font-weight:700;font-size:17px}
+.libitem .s{font-size:13px;color:var(--muted);margin-top:3px}
 .conj{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px;text-align:left}
 .conj th,.conj td{padding:5px 6px;border-bottom:1px solid var(--line)}
 .conj th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
@@ -915,14 +931,14 @@ function listen(lang,onResult,onDone){
   }catch(e){onDone('unsupported')}
 }
 function fixSpoken(t,to){const s=t.replace(/[.,!?¿¡]/g,'').trim();if(/^\d+$/.test(s)){const m=to==='es'?NUMS:ENNUMS;if(m[+s])return m[+s]}return t}
-function speak(text,onend){
+function speak(text,onend,rate){
   try{
     const t=text.replace(/\s*\/\s*/g,', ').replace(/\.\.\./g,'…');
     const u=new SpeechSynthesisUtterance(t);
     const pref=P.voice==='spain'?['es-ES']:['es-MX','es-US','es-419'];
     let v=null;for(const l of pref){v=VOICES.find(x=>x.lang&&x.lang.replace('_','-').startsWith(l));if(v)break}
     if(!v)v=VOICES.find(x=>x.lang&&x.lang.startsWith('es'));
-    if(v)u.voice=v;u.lang=v?v.lang:pref[0];u.rate=.88;
+    if(v)u.voice=v;u.lang=v?v.lang:pref[0];u.rate=rate||.88;
     if(onend){u.onend=onend;u.onerror=onend}
     speechSynthesis.cancel();speechSynthesis.speak(u);
   }catch(e){if(onend)onend()}
@@ -971,6 +987,7 @@ function home(){
   ${P.mode==='study'?`<h2>Order</h2><div class="seg">${[['shuffle','🔀 Shuffled'],['weak','Weakest first'],['deck','Deck order']].map(([k,l])=>`<button data-order="${k}" class="${(P.studyOrder||'shuffle')===k?'on':''}">${l}</button>`).join('')}</div>`:''}
   ${P.mode==='speed'||P.mode==='study'?'':`<h2>Round length</h2><div class="seg">${[10,20,30].map(n=>`<button data-len="${n}" class="${P.len===n?'on':''}">${n}</button>`).join('')}</div>`}
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
+  <button class="go" id="library" style="background:var(--teal);margin-top:10px;font-size:17px">📚 Reading</button>
   <div class="row" style="margin-top:10px"><button class="go" id="read" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">📰 Read aloud</button><button class="go" id="trans" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">🔁 Translate</button></div>
   <div class="links"><button id="mine">My words</button><button id="voice">Voice: ${P.voice==='spain'?'Spain':'Latin America'}</button><button id="auto">Auto-speak: ${P.auto?'on':'off'}</button><button id="browse">Browse words</button><button id="reset">Reset progress</button>${API_URL?'<button id="logout">Log out</button>':''}</div>`;
   app.onclick=e=>{
@@ -983,6 +1000,7 @@ function home(){
     else if(b.id==='go')start();
     else if(b.id==='read')readAloud();
     else if(b.id==='trans')translator();
+    else if(b.id==='library')library();
     else if(b.id==='mine')mine();
     else if(b.id==='browse')browse();
     else if(b.id==='voice'){P.voice=P.voice==='spain'?'latam':'spain';saveP();home();speak('Hola, ¿cómo estás?')}
@@ -1369,6 +1387,129 @@ function translator(){
   const hist=document.getElementById('hist');
   if(hist)hist.onclick=e=>{const sp=e.target.closest('[data-es]');if(sp){e.stopPropagation();speak(sp.dataset.es);return}const row=e.target.closest('[data-h]');if(row){const h=TX.hist[+row.dataset.h];src.value=from==='en'?h.en:h.es;show(h.es,h.en);window.scrollTo({top:0,behavior:'smooth'})}};
   const ch=document.getElementById('clearh');if(ch)ch.onclick=()=>{TX.hist=[];store.set('txhist',[]);translator()};
+}
+
+/* ================= READING ================= */
+let READINGS=null,RV={rd:null,mode:store.get('rmode','es'),slow:store.get('rslow',false),playing:false,rec:null,recIdx:-1,heard:''};
+async function loadReadings(){
+  try{const r=await fetch('readings.json?v='+Date.now());if(!r.ok)throw 0;READINGS=await r.json()}catch(e){if(!READINGS)READINGS=[]}
+  return READINGS;
+}
+function myReadings(){return store.get('myreadings',[])}
+async function library(){
+  stopPlay();
+  app.onclick=null;
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Reading</b></div><p class="hint-text">Loading…</p>`;
+  document.getElementById('back').onclick=home;
+  const list=(await loadReadings()).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const mine=myReadings();
+  const item=(r,src)=>`<button class="libitem" data-r="${esc(r.id)}" data-src="${src}"><div class="t">${esc(r.title[0])}</div><div class="s">${esc(r.title[1])}</div><div class="s">${[r.topic,r.level,r.date].filter(Boolean).map(esc).join(' · ')}</div></button>`;
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Reading</b></div>
+  <p class="hint-text">Read longer Spanish texts with English alongside. Want a new one? Ask Claude in your chat, e.g. <i>"Add a Palabras reading about…"</i></p>
+  <div class="row"><button id="paste">📋 Paste your own Spanish text</button></div>
+  ${list.length?`<h2>Library</h2>${list.map(r=>item(r,'lib')).join('')}`:'<p class="center" style="margin-top:20px">No readings found. (Readings load from your GitHub site.)</p>'}
+  ${mine.length?`<h2>Your texts</h2>${mine.map(r=>item(r,'mine')).join('')}`:''}`;
+  document.getElementById('back').onclick=home;
+  document.getElementById('paste').onclick=pasteReading;
+  app.querySelectorAll('.libitem').forEach(b=>b.onclick=()=>{const src=b.dataset.src==='mine'?myReadings():READINGS;const r=src.find(x=>x.id===b.dataset.r);if(r)reader(r,b.dataset.src==='mine')});
+  window.scrollTo(0,0);
+}
+function pasteReading(){
+  app.onclick=null;
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Paste a text</b></div>
+  <p class="hint-text">Paste Spanish text (an article, a story, a message). Each paragraph gets an English translation.</p>
+  <input class="answer" id="ttl" placeholder="Title (optional)">
+  <textarea id="txt" style="margin-top:10px;min-height:220px;font:16px/1.5 system-ui,sans-serif" placeholder="Pega aquí tu texto en español…"></textarea>
+  <div class="row"><button class="primary" id="mk">Make reading</button></div><p class="hint-text" id="st"></p>`;
+  document.getElementById('back').onclick=library;
+  document.getElementById('mk').onclick=async()=>{
+    const raw=document.getElementById('txt').value.trim();if(!raw)return;
+    let paras=raw.split(/\n\s*\n/).map(p=>p.replace(/\s+/g,' ').trim()).filter(Boolean);
+    if(paras.length===1)paras=raw.split(/\n/).map(p=>p.trim()).filter(Boolean);
+    const st=document.getElementById('st'),mk=document.getElementById('mk');mk.disabled=true;
+    const out=[];
+    try{for(let i=0;i<paras.length;i++){st.textContent=`Translating paragraph ${i+1} of ${paras.length}…`;out.push([paras[i],await translate(paras[i])])}}
+    catch(err){st.textContent='Could not translate: '+err.message;mk.disabled=false;return}
+    const t=document.getElementById('ttl').value.trim()||paras[0].split(/[.!?]/)[0].slice(0,60);
+    const r={id:'my-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),topic:'Your text',title:[t,''],vocab:[],paras:out};
+    store.set('myreadings',[r].concat(myReadings()).slice(0,15));
+    reader(r,true);
+  };
+}
+function stopPlay(){RV.playing=false;try{speechSynthesis.cancel()}catch(e){}document.querySelectorAll('.rd.playing').forEach(x=>x.classList.remove('playing'));const b=document.getElementById('playall');if(b)b.textContent='▶ Listen to all'}
+function stopRec(){if(RV.rec){const r=RV.rec;RV.rec=null;try{r.stop()}catch(e){}}}
+function wordSpans(es){return es.split(/(\s+)/).map(t=>/\S/.test(t)?`<span data-w="${esc(t.replace(/[^\p{L}\p{N}'-]/gu,'').toLowerCase())}">${esc(t)}</span>`:t).join('')}
+function reader(r,isMine){
+  stopPlay();stopRec();RV.rd=r;
+  app.onclick=null;
+  const m=RV.mode;
+  const L=m==='en'?1:0;
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><div style="flex:1"></div>${isMine?'<button class="speak" id="del">🗑 Delete</button>':''}</div>
+  <h1 style="font-size:25px;line-height:1.25;margin-top:12px">${esc(r.title[L]||r.title[0])}</h1>
+  ${r.title[1]&&m==='both'?`<p class="sub">${esc(r.title[1])}</p>`:''}
+  <p class="hint-text">${[r.topic,r.level,r.date].filter(Boolean).map(esc).join(' · ')}${r.source?' · '+esc(r.source):''}</p>
+  <div class="seg" style="margin-top:12px">${[['es','Español'],['en','English'],['both','Both']].map(([k,l])=>`<button data-m="${k}" class="${m===k?'on':''}">${l}</button>`).join('')}<button id="flip">⇄ Flip</button></div>
+  <p class="hint-text">${m==='es'?'Tap a paragraph\'s "Show English" to check yourself. Tap any word to save it to My words.':m==='en'?'Read the English, then try to say it in Spanish before you reveal it.':'Tap any Spanish word to save it to My words.'}</p>
+  <div class="row"><button id="playall">▶ Listen to all</button><button id="slow" class="${RV.slow?'goodb':''}">🐢 Slow ${RV.slow?'on':'off'}</button></div>
+  ${r.vocab&&r.vocab.length?`<details class="cj" open style="margin-top:14px"><summary style="text-align:left">Key words (${r.vocab.length})</summary><div class="chips">${r.vocab.map((v,i)=>`<button data-v="${i}"><b>${esc(v[0])}</b> <i>${esc(v[1])}</i></button>`).join('')}</div><div class="row"><button id="saveall">⭐ Save key words to My words</button></div></details>`:''}
+  <div id="paras">${r.paras.map((p,i)=>{
+    const es=`<div class="es">${wordSpans(p[0])}</div>`,en=`<div class="en">${esc(p[1])}</div>`;
+    const body=m==='both'?es+en:m==='es'?es+`<div class="en" id="h${i}" style="display:none">${esc(p[1])}</div>`:`<div class="en" style="color:var(--ink);margin-top:0">${esc(p[1])}</div><div id="h${i}" style="display:none;margin-top:8px">${es}</div>`;
+    return `<div class="rd" id="p${i}">${body}<div class="tools"><button data-say="${i}">🔊</button>${SR?`<button data-mic="${i}">🎤 Read it</button>`:''}${m!=='both'?`<button data-show="${i}">${m==='es'?'Show English':'Show Spanish'}</button>`:''}<span class="hint-text" id="sc${i}" style="margin:0"></span></div></div>`}).join('')}</div>
+  <div class="row" style="margin-top:18px"><button id="back2">← Back to library</button></div>`;
+  const $id=id=>document.getElementById(id);
+  $id('back').onclick=$id('back2').onclick=()=>{stopPlay();stopRec();library()};
+  if($id('del'))$id('del').onclick=()=>{if(confirm('Delete this text?')){store.set('myreadings',myReadings().filter(x=>x.id!==r.id));library()}};
+  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{RV.mode=b.dataset.m;store.set('rmode',RV.mode);reader(r,isMine)});
+  $id('flip').onclick=()=>{RV.mode=RV.mode==='en'?'es':'en';store.set('rmode',RV.mode);reader(r,isMine)};
+  $id('slow').onclick=()=>{RV.slow=!RV.slow;store.set('rslow',RV.slow);const b=$id('slow');b.textContent='🐢 Slow '+(RV.slow?'on':'off');b.className=RV.slow?'goodb':''};
+  $id('playall').onclick=()=>{if(RV.playing){stopPlay();return}stopRec();RV.playing=true;$id('playall').textContent='⏸ Stop';playFrom(0)};
+  const playFrom=i=>{
+    if(!RV.playing||RV.rd!==r)return;
+    document.querySelectorAll('.rd.playing').forEach(x=>x.classList.remove('playing'));
+    if(i>=r.paras.length){stopPlay();return}
+    const el=$id('p'+i);if(el){el.classList.add('playing');el.scrollIntoView({behavior:'smooth',block:'center'})}
+    speak(r.paras[i][0],()=>{if(RV.playing)setTimeout(()=>playFrom(i+1),350)},RV.slow?.68:.88);
+  };
+  if($id('saveall'))$id('saveall').onclick=()=>{let n=0;for(const [es,en] of r.vocab){const has=MINE.split('\n').some(l=>l.split('=')[0].trim().toLowerCase()===es.toLowerCase());if(!has){MINE=(MINE.trim()?MINE.trim()+'\n':'')+es+' = '+en;n++}}store.set('mine',MINE);build();if(n&&!P.decks.includes('mine')){P.decks.push('mine');saveP()}toast(n?`Saved ${n} words to My words`:'Already in My words')};
+  const paras=$id('paras');
+  app.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>speak(r.vocab[+b.dataset.v][0],null,RV.slow?.68:.88));
+  paras.onclick=async e=>{
+    const t=e.target.closest('button');
+    if(t&&t.dataset.say!==undefined){stopPlay();speak(r.paras[+t.dataset.say][0],null,RV.slow?.68:.88);return}
+    if(t&&t.dataset.show!==undefined){const h=$id('h'+t.dataset.show);const on=h.style.display==='none';h.style.display=on?'block':'none';t.textContent=on?'Hide':(m==='es'?'Show English':'Show Spanish');return}
+    if(t&&t.dataset.mic!==undefined){toggleRead(+t.dataset.mic,t);return}
+    const w=e.target.closest('[data-w]');if(!w||!w.dataset.w)return;
+    w.style.outline='2px solid var(--accent)';
+    try{
+      const word=w.dataset.w,en=(await translate(word)).toLowerCase().replace(/[.!?]+$/,'');
+      toast(word+' = '+en+' · saved');
+      if(!MINE.split('\n').some(l=>l.split('=')[0].trim().toLowerCase()===word)){MINE=(MINE.trim()?MINE.trim()+'\n':'')+word+' = '+en;store.set('mine',MINE);build();if(!P.decks.includes('mine')){P.decks.push('mine');saveP()}}
+    }catch(err){toast('Could not translate: '+err.message)}
+  };
+  window.scrollTo(0,0);
+}
+function normW(w){return w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ]/g,'')}
+function toggleRead(i,btn){
+  if(RV.rec&&RV.recIdx===i){stopRec();return}
+  stopPlay();stopRec();
+  RV.recIdx=i;RV.heard='';
+  const card=document.getElementById('p'+i),sc=document.getElementById('sc'+i);
+  card.querySelectorAll('.es span').forEach(s=>s.classList.remove('hit','miss'));
+  btn.textContent='⏹ Done';btn.style.background='var(--bad)';btn.style.color='#fff';sc.textContent='Listening… read the paragraph';
+  const r=new SR();RV.rec=r;r.lang=P.voice==='spain'?'es-ES':'es-MX';r.continuous=true;r.interimResults=true;
+  let finals='';
+  r.onresult=e=>{let interim='';for(let k=e.resultIndex;k<e.results.length;k++){if(e.results[k].isFinal)finals+=' '+e.results[k][0].transcript;else interim+=e.results[k][0].transcript}RV.heard=finals+' '+interim;sc.textContent='Listening… '+RV.heard.trim().split(/\s+/).length+' words heard'};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){toast('Microphone blocked — allow mic access for this site');RV.rec=null}};
+  r.onend=()=>{
+    if(RV.rec===r){try{r.start();return}catch(e){}} // browser paused; keep listening until Done
+    btn.textContent='🎤 Read it';btn.style.background='';btn.style.color='';
+    const bag={};RV.heard.split(/\s+/).map(normW).filter(Boolean).forEach(w=>bag[w]=(bag[w]||0)+1);
+    let hit=0,tot=0;
+    card.querySelectorAll('.es span').forEach(s=>{const w=normW(s.textContent);if(!w)return;tot++;if(bag[w]){bag[w]--;hit++;s.classList.add('hit')}else s.classList.add('miss')});
+    sc.textContent=RV.heard.trim()?`${hit}/${tot} words recognized${hit/tot>.85?' 🎉':''} · red = try again`:'Didn’t hear anything';
+  };
+  try{r.start()}catch(e){RV.rec=null}
 }
 
 /* ================= MY WORDS ================= */
