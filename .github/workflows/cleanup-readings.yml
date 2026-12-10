@@ -1,0 +1,33 @@
+name: Clean up old readings
+
+on:
+  schedule:
+    - cron: '17 10 * * 1'   # every Monday, 2:17 AM Pacific
+  workflow_dispatch:         # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Delete readings older than 30 days
+        run: node tools/cleanup.mjs
+        env:
+          DAYS: 30
+      - name: Commit if anything changed
+        run: |
+          if [ -n "$(git status --porcelain readings)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A readings
+            git commit -m "Remove readings older than 30 days"
+            git push
+          else
+            echo "Nothing to clean up"
+          fi

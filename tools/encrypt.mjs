@@ -22,7 +22,7 @@ for (const r of JSON.parse(fs.readFileSync(src, 'utf8'))) {
   const old = idx.find(x => x.id === idh(r.id));
   const file = old ? old.file : b64(crypto.getRandomValues(new Uint8Array(9))).replace(/[+/=]/g, c => ({ '+': 'x', '/': 'y', '=': '' })[c]) + '.json';
   fs.writeFileSync('readings/' + file, JSON.stringify({ v: 1, ek: b64(ek), iv: b64(iv), ct: b64(ct) }));
-  if (old) old.v = (old.v || 1) + 1; else idx.push({ id: idh(r.id), file, v: 1 });
+  if (old) old.v = (old.v || 1) + 1; else idx.push({ id: idh(r.id), file, v: 1, added: new Date().toISOString().slice(0, 10) });
   console.log('encrypted', r.id, '->', file);
 }
 fs.writeFileSync(idxPath, JSON.stringify(idx, null, 1));
