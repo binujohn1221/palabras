@@ -232,45 +232,148 @@ alguien|someone/somebody
 nadie|nobody/no one
 todo|everything/all
 `},
-{id:'adj',name:'Describing',type:'word',data:`
+{id:'adj',name:'Adjectives',type:'word',data:`
+# Size & age
 grande|big/large
-pequeño|small/little
-nuevo|new
-viejo|old
-bueno|good
-malo|bad
-alto|tall/high
-bajo|short (height)/low
-largo|long
-corto|short (length)
+pequeño/pequeña|small/little
+alto/alta|tall/high
+bajo/baja|short (height)/low
+largo/larga|long
+corto/corta|short (length)
+nuevo/nueva|new
+viejo/vieja|old
+joven|young
+mayor|older/elderly
+# Good, bad & everyday judgments
+bueno/buena|good
+malo/mala|bad
+mejor|better/best
+peor|worse/worst
+bonito/bonita|pretty/nice
+feo/fea|ugly
 fácil|easy
 difícil|difficult/hard
-rápido|fast/quick
-lento|slow
-caro|expensive
-barato|cheap
-cansado|tired
-feliz|happy
-triste|sad
-listo|ready/smart
-ocupado|busy
-cerca|near/close
-lejos|far
-caliente|hot (temperature)
-frío|cold
-lleno|full
-vacío|empty
-limpio|clean
-sucio|dirty
-temprano|early
-tarde|late
+importante|important
+posible|possible
+imposible|impossible
+necesario/necesaria|necessary
+diferente|different
+igual|equal/the same
+mismo/misma|same (the same one)
+otro/otra|other/another
+cada|each/every
+seguro/segura|safe/sure
+peligroso/peligrosa|dangerous
+correcto/correcta|correct/right
+verdadero/verdadera|true/real
+falso/falsa|false/fake
+# Things & conditions
+caro/cara|expensive
+barato/barata|cheap
+rápido/rápida|fast/quick
+lento/lenta|slow
+lleno/llena|full
+vacío/vacía|empty
+limpio/limpia|clean
+sucio/sucia|dirty
 fuerte|strong
 débil|weak
-mismo|same
-otro|other/another
-cada|each/every
-bonito|pretty/nice
-feo|ugly
+caliente|hot (temperature)
+frío/fría|cold
+ocupado/ocupada|busy
+libre|free (available)
+gratis|free (no cost)
+# Feelings & states
+feliz|happy
+contento/contenta|glad/content
+triste|sad
+cansado/cansada|tired
+enojado/enojada|angry
+nervioso/nerviosa|nervous
+preocupado/preocupada|worried
+tranquilo/tranquila|calm
+aburrido/aburrida|bored/boring
+emocionado/emocionada|excited
+enfermo/enferma|sick/ill
+listo/lista|ready/smart
+# People
+simpático/simpática|nice/friendly
+amable|kind
+inteligente|intelligent/smart
+divertido/divertida|fun/funny
+serio/seria|serious
+trabajador/trabajadora|hard-working
+perezoso/perezosa|lazy
+rico/rica|rich/delicious
+pobre|poor
+famoso/famosa|famous
+# Colors
+rojo/roja|red
+azul|blue
+verde|green
+amarillo/amarilla|yellow
+negro/negra|black
+blanco/blanca|white
+gris|gray
+marrón/café|brown
+anaranjado/naranja|orange (color)
+rosado/rosa|pink
+`},
+{id:'adv',name:'Adverbs',type:'word',data:`
+# How (manner)
+bien|well
+mal|badly
+despacio|slowly
+rápidamente|quickly
+fácilmente|easily
+así|like this/this way
+solamente|only
+# -mente words (like English -ly)
+realmente|really
+finalmente|finally
+generalmente|generally/usually
+normalmente|normally/usually
+probablemente|probably
+exactamente|exactly
+completamente|completely
+claramente|clearly
+perfectamente|perfectly
+especialmente|especially
+inmediatamente|immediately
+directamente|directly
+recientemente|recently
+afortunadamente|fortunately/luckily
+desafortunadamente|unfortunately
+# When & how often
+pronto|soon
+temprano|early
+tarde|late
+enseguida|right away
+de repente|suddenly
+a menudo|often
+casi nunca|hardly ever
+todos los días|every day
+hoy en día|nowadays
+todavía no|not yet
+ya no|no longer/not anymore
+# Where
+cerca|near/close
+lejos|far
+arriba|up/upstairs/above
+abajo|down/downstairs/below
+adentro|inside
+afuera|outside
+delante|in front
+detrás|behind
+encima|on top
+debajo|underneath
+en todas partes|everywhere
+# How much
+bastante|quite/enough
+demasiado|too/too much
+tan|so (as in "so big")
+apenas|barely/hardly
+quizás/tal vez|maybe/perhaps
 `},
 {id:'people',name:'People & Things',type:'word',data:`
 el hombre|man
@@ -753,6 +856,12 @@ function build(){
     }
   }
 }
+function migrateIds(){
+  const owned=new Set(ITEMS.map(i=>i.id)),orphan={};let changed=false;
+  for(const k in S){if(!owned.has(k)&&!k.startsWith('conj:')){orphan[k.slice(k.indexOf(':')+1)]=k}}
+  for(const it of ITEMS){if(S[it.id])continue;const old=orphan[it.es.split('/')[0].trim()];if(old&&S[old]){S[it.id]=S[old];delete orphan[it.es.split('/')[0].trim()];changed=true}}
+  if(changed)saveS();
+}
 const allDecks=()=>DECKS.concat(BYDECK.shared&&BYDECK.shared.length?[{id:'shared',name:'Shared Words',type:'word'}]:[],BYDECK.mine&&BYDECK.mine.length?[{id:'mine',name:'My Words',type:'word'}]:[]);
 const box=it=>(S[it.id]&&S[it.id].b)||0;
 
@@ -846,7 +955,7 @@ const MODES=[['study','📖 Study'],['cards','Flashcards'],['mc','Multiple choic
 const MODEHINT={conj:'Conjugation drill: see a verb, a person and a tense, then type (or say) the right form. Uses the verbs in your selected decks.',study:'Just look and listen. Spanish and English side by side, with audio. Turn on Auto-play to go through hands-free.',speak:'See the English, say the Spanish out loud. The mic checks your answer. Best practice for real conversations.',cards:'Flip, say it out loud, then be honest: knew it or not.',mc:'Pick the right meaning. Good for warming up.',type:'Pull the word from memory and type it. Use Hint if stuck — it shows the first letters.',speed:'60 seconds of multiple choice. Build a combo!'};
 const DIRS=[['en2es','English → Spanish'],['es2en','Spanish → English'],['mix','Mixed']];
 function home(){
-  build();
+  build();migrateIds();
   P.decks=P.decks.filter(d=>BYDECK[d]&&BYDECK[d].length);
   const decks=allDecks();
   const total=ITEMS.length,mastered=ITEMS.filter(it=>box(it)>=4).length;
