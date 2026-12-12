@@ -936,9 +936,10 @@ function speak(text,onend,rate){
     const t=text.replace(/\s*\/\s*/g,', ').replace(/\.\.\./g,'…');
     const u=new SpeechSynthesisUtterance(t);
     const pref=P.voice==='spain'?['es-ES']:['es-MX','es-US','es-419'];
-    let v=null;for(const l of pref){v=VOICES.find(x=>x.lang&&x.lang.replace('_','-').startsWith(l));if(v)break}
+    let v=P.voiceName?VOICES.find(x=>x.name===P.voiceName):null;
+    if(!v)for(const l of pref){v=VOICES.find(x=>x.lang&&x.lang.replace('_','-').startsWith(l));if(v)break}
     if(!v)v=VOICES.find(x=>x.lang&&x.lang.startsWith('es'));
-    if(v)u.voice=v;u.lang=v?v.lang:pref[0];u.rate=rate||.88;
+    if(v)u.voice=v;u.lang=v?v.lang:pref[0];const base=P.rate||.88;u.rate=rate?rate*base/.88:base;
     if(onend){u.onend=onend;u.onerror=onend}
     speechSynthesis.cancel();speechSynthesis.speak(u);
   }catch(e){if(onend)onend()}
@@ -989,7 +990,7 @@ function home(){
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
   <button class="go" id="library" style="background:var(--teal);margin-top:10px;font-size:17px">📚 Reading</button>
   <div class="row" style="margin-top:10px"><button class="go" id="read" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">📰 Read aloud</button><button class="go" id="trans" style="background:var(--teal);margin:0;font-size:16px;padding:14px 8px">🔁 Translate</button></div>
-  <div class="links"><button id="mine">My words</button><button id="voice">Voice: ${P.voice==='spain'?'Spain':'Latin America'}</button><button id="auto">Auto-speak: ${P.auto?'on':'off'}</button><button id="browse">Browse words</button><button id="reset">Reset progress</button>${API_URL?'<button id="logout">Log out</button>':''}</div>`;
+  <div class="links"><button id="mine">My words</button><button id="voice">🔊 Voice${P.voiceName?': '+esc(P.voiceName.split(/[ (]/)[0]):''}</button><button id="auto">Auto-speak: ${P.auto?'on':'off'}</button><button id="browse">Browse words</button><button id="reset">Reset progress</button>${API_URL?'<button id="logout">Log out</button>':''}</div>`;
   app.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.deck){const id=b.dataset.deck;P.decks=P.decks.includes(id)?P.decks.filter(x=>x!==id):P.decks.concat(id);saveP();home()}
@@ -1003,7 +1004,7 @@ function home(){
     else if(b.id==='library')library();
     else if(b.id==='mine')mine();
     else if(b.id==='browse')browse();
-    else if(b.id==='voice'){P.voice=P.voice==='spain'?'latam':'spain';saveP();home();speak('Hola, ¿cómo estás?')}
+    else if(b.id==='voice')voiceScreen();
     else if(b.id==='auto'){P.auto=!P.auto;saveP();home()}
     else if(b.id==='reset'){if(confirm('Reset all progress and XP?')){REPLACE_NEXT=true;S={};saveS();P.xp=0;P.days=0;P.last=null;saveP();home()}}
     else if(b.id==='logout'){if(confirm('Log out on this device?'))logout(false)}
@@ -1578,6 +1579,29 @@ function toggleRead(i,btn){
     sc.textContent=RV.heard.trim()?`${hit}/${tot} words recognized${hit/tot>.85?' 🎉':''} · red = try again`:'Didn’t hear anything';
   };
   try{r.start()}catch(e){RV.rec=null}
+}
+
+/* ================= VOICE SETTINGS ================= */
+function voiceScreen(){
+  app.onclick=null;
+  loadVoices();
+  const es=VOICES.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('es'));
+  const region=l=>{l=l.replace('_','-');return /-ES/i.test(l)?'Spain':/-MX/i.test(l)?'Mexico':/-US/i.test(l)?'United States':/-AR/i.test(l)?'Argentina':/-CO/i.test(l)?'Colombia':/-419/.test(l)?'Latin America':l}
+  const order=v=>/-(MX|US|419)/i.test(v.lang.replace('_','-'))?0:/-ES/i.test(v.lang.replace('_','-'))?1:2;
+  es.sort((a,b)=>order(a)-order(b)||a.name.localeCompare(b.name));
+  const sample='Hola, me llamo Palabras. ¿Cómo estás hoy?';
+  const rate=P.rate||.88;
+  app.innerHTML=`<div class="topbar"><button class="x" id="back">←</button><b style="font-size:20px;flex:1">Voice</b></div>
+  <h2>Speed</h2>
+  <div class="seg">${[['Slower',.7],['Normal',.88],['Faster',1.05]].map(([l,r])=>`<button data-rate="${r}" class="${Math.abs(rate-r)<.01?'on':''}">${l}</button>`).join('')}</div>
+  <h2>Spanish voices on this device</h2>
+  <p class="hint-text">Tap a voice to hear it and choose it. Voices come from your device, so your phone and laptop may show different ones.</p>
+  ${es.length?`<div class="list">${[{name:'',lang:''}].concat(es).map(v=>`<div class="li" data-v="${esc(v.name)}" style="cursor:pointer;${(P.voiceName||'')===v.name?'background:var(--chip)':''}"><div class="grow"><div class="es">${v.name?esc(v.name):'Automatic'}</div><div class="en">${v.name?esc(region(v.lang))+(v.localService===false?' · online':''):'Picks a Latin American voice if there is one'}</div></div>${(P.voiceName||'')===v.name?'<b style="color:var(--accent)">✓</b>':''}</div>`).join('')}</div>`:'<p class="center">No Spanish voices found yet. Try again in a moment, or add one in your device settings.</p>'}
+  <p class="hint-text" style="margin-top:14px"><b>Want a more natural voice?</b> iPhone/iPad/Mac: Settings → Accessibility → Spoken Content (or Read &amp; Speak) → Voices → Spanish, and download an "Enhanced" or "Premium" voice. Then come back and pick it here.</p>`;
+  document.getElementById('back').onclick=home;
+  app.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{P.rate=+b.dataset.rate;saveP();speak(sample);voiceScreen()});
+  app.querySelectorAll('[data-v]').forEach(row=>row.onclick=()=>{P.voiceName=row.dataset.v||'';saveP();speak(sample);voiceScreen()});
+  if(!es.length)setTimeout(()=>{loadVoices();if(VOICES.some(v=>v.lang&&v.lang.startsWith('es'))&&document.querySelector('.topbar b')?.textContent==='Voice')voiceScreen()},800);
 }
 
 /* ================= MY WORDS ================= */
