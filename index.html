@@ -1106,7 +1106,18 @@ const dirFor=()=>P.mode==='speak'?'en2es':P.dir==='mix'?(Math.random()<.5?'en2es
 const MODES=[['study','📖 Study'],['cards','Flashcards'],['mc','Multiple choice'],['type','Type it'],['speak','🎤 Speak it'],['conj','🔤 Conjugate'],['speed','Speed round ⏱']];
 const MODEHINT={conj:'Conjugation drill: see a verb, a person and a tense, then type (or say) the right form. Uses the verbs in your selected decks.',study:'Just look and listen. Spanish and English side by side, with audio. Turn on Auto-play to go through hands-free.',speak:'See the English, say the Spanish out loud. The mic checks your answer. Best practice for real conversations.',cards:'Flip, say it out loud, then be honest: knew it or not.',mc:'Pick the right meaning. Good for warming up.',type:'Pull the word from memory and type it. Use Hint if stuck — it shows the first letters.',speed:'60 seconds of multiple choice. Build a combo!'};
 const DIRS=[['en2es','English → Spanish'],['es2en','Spanish → English'],['mix','Mixed']];
-function home(){
+function deckStats(its){return {m:its.filter(it=>box(it)>=4).length,pct:its.length?Math.round(100*its.reduce((a,it)=>a+box(it),0)/(5*its.length)):0}}
+function deckCard(d){const its=BYDECK[d.id]||[];const {m,pct}=deckStats(its);return `<button class="deck ${P.decks.includes(d.id)?'on':''}" data-deck="${d.id}"><div class="n">${esc(d.name)}</div><div class="c">${its.length} items · ${m} mastered</div><div class="bar"><i style="width:${pct}%"></i></div></button>`}
+// All phrase decks live inside one "Common Phrases" card with selectable topics
+function phraseGroup(decks){
+  const PHR=decks.filter(d=>d.type==='phrase');if(!PHR.length)return '';
+  const its=PHR.flatMap(d=>BYDECK[d.id]||[]),{m,pct}=deckStats(its),on=PHR.filter(d=>P.decks.includes(d.id)).length;
+  return `<button class="deck ${on?'on':''}" data-group="phr" style="grid-column:1/-1"><div class="n">💬 Common Phrases</div><div class="c">${its.length} phrases · ${on===PHR.length?'all topics':on+' of '+PHR.length+' topics'} · ${m} mastered</div><div class="bar"><i style="width:${pct}%"></i></div></button>
+  <div style="grid-column:1/-1;margin-top:-2px"><button data-expand="phr" style="color:var(--teal);font-size:14px;font-weight:600;padding:2px 4px">${P.phrOpen?'▴ Hide topics':'▾ Choose topics'}</button>
+  ${P.phrOpen?`<div class="seg" style="margin-top:6px">${PHR.map(d=>`<button data-deck="${d.id}" class="${P.decks.includes(d.id)?'on':''}">${esc(d.name.replace(/ Phrases$/,''))} <span style="opacity:.7">${(BYDECK[d.id]||[]).length}</span></button>`).join('')}<button data-phrall="1">All</button><button data-phrall="0">None</button></div>`:''}</div>`;
+}
+function home(keep){
+  const y=window.scrollY;
   build();migrateIds();
   P.decks=P.decks.filter(d=>BYDECK[d]&&BYDECK[d].length);
   const decks=allDecks();
@@ -1115,7 +1126,7 @@ function home(){
   <h1>Pala<span>bras</span></h1><p class="sub">Spanish word recall, every day${API_URL&&TOKEN?` · 👤 ${esc(store.get('name','')||store.get('user',''))}`:''}<span id="sync" style="float:right;font-size:12px;margin-top:3px">${syncLabel()}</span></p>
   <div class="stats"><div><b>${P.xp}</b><span>XP</span></div><div><b>${streak()}🔥</b><span>day streak</span></div><div><b>${mastered}</b><span>of ${total} mastered</span></div></div>
   <h2>Decks</h2>
-  <div class="decks">${decks.map(d=>{const its=BYDECK[d.id]||[];const m=its.filter(it=>box(it)>=4).length;const pct=its.length?Math.round(100*its.reduce((a,it)=>a+box(it),0)/(5*its.length)):0;return `<button class="deck ${P.decks.includes(d.id)?'on':''}" data-deck="${d.id}"><div class="n">${esc(d.name)}</div><div class="c">${its.length} ${d.type==='phrase'?'phrases':'items'} · ${m} mastered</div><div class="bar"><i style="width:${pct}%"></i></div></button>`}).join('')}</div>
+  <div class="decks">${phraseGroup(decks)}${decks.filter(d=>d.type!=='phrase').map(deckCard).join('')}</div>
   <h2>Mode</h2><div class="seg">${MODES.map(([k,l])=>`<button data-mode="${k}" class="${P.mode===k?'on':''}">${l}</button>`).join('')}</div>
   <p class="hint-text">${MODEHINT[P.mode]}</p>
   ${P.mode==='speak'&&!SR?`<p class="hint-text" style="color:var(--bad)">This browser can't do speech recognition. Try Chrome, or Safari on iPhone.</p>`:''}
@@ -1128,11 +1139,13 @@ function home(){
   <div class="links"><button id="mine">My words</button><button id="voice">🔊 Voice${P.voiceName?': '+esc(P.voiceName.split(/[ (]/)[0]):''}</button><button id="auto">Auto-speak: ${P.auto?'on':'off'}</button><button id="browse">Browse words</button><button id="reset">Reset progress</button>${API_URL?'<button id="logout">Log out</button>':''}</div>`;
   app.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.deck){const id=b.dataset.deck;P.decks=P.decks.includes(id)?P.decks.filter(x=>x!==id):P.decks.concat(id);saveP();home()}
-    else if(b.dataset.mode){P.mode=b.dataset.mode;saveP();home()}
-    else if(b.dataset.dir){P.dir=b.dataset.dir;saveP();home()}
-    else if(b.dataset.len){P.len=+b.dataset.len;saveP();home()}
-    else if(b.dataset.order){P.studyOrder=b.dataset.order;saveP();home()}
+    if(b.dataset.group==='phr'||b.dataset.phrall){const ids=allDecks().filter(d=>d.type==='phrase').map(d=>d.id);const anyOn=ids.some(i=>P.decks.includes(i));const turnOn=b.dataset.phrall?b.dataset.phrall==='1':!anyOn;P.decks=P.decks.filter(i=>!ids.includes(i));if(turnOn)P.decks=P.decks.concat(ids);saveP();home(true);return}
+    if(b.dataset.expand==='phr'){P.phrOpen=!P.phrOpen;saveP();home(true);return}
+    if(b.dataset.deck){const id=b.dataset.deck;P.decks=P.decks.includes(id)?P.decks.filter(x=>x!==id):P.decks.concat(id);saveP();home(true)}
+    else if(b.dataset.mode){P.mode=b.dataset.mode;saveP();home(true)}
+    else if(b.dataset.dir){P.dir=b.dataset.dir;saveP();home(true)}
+    else if(b.dataset.len){P.len=+b.dataset.len;saveP();home(true)}
+    else if(b.dataset.order){P.studyOrder=b.dataset.order;saveP();home(true)}
     else if(b.id==='go')start();
     else if(b.id==='read')readAloud();
     else if(b.id==='trans')translator();
@@ -1140,11 +1153,11 @@ function home(){
     else if(b.id==='mine')mine();
     else if(b.id==='browse')browse();
     else if(b.id==='voice')voiceScreen();
-    else if(b.id==='auto'){P.auto=!P.auto;saveP();home()}
-    else if(b.id==='reset'){if(confirm('Reset all progress and XP?')){REPLACE_NEXT=true;S={};saveS();P.xp=0;P.days=0;P.last=null;saveP();home()}}
+    else if(b.id==='auto'){P.auto=!P.auto;saveP();home(true)}
+    else if(b.id==='reset'){if(confirm('Reset all progress and XP?')){REPLACE_NEXT=true;S={};saveS();P.xp=0;P.days=0;P.last=null;saveP();home(true)}}
     else if(b.id==='logout'){if(confirm('Log out on this device?'))logout(false)}
   };
-  window.scrollTo(0,0);
+  window.scrollTo(0,keep?y:0);
 }
 
 /* ================= ROUND ================= */
