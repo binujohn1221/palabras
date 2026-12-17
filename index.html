@@ -1114,7 +1114,7 @@ function phraseGroup(decks){
   const its=PHR.flatMap(d=>BYDECK[d.id]||[]),{m,pct}=deckStats(its),on=PHR.filter(d=>P.decks.includes(d.id)).length;
   return `<button class="deck ${on?'on':''}" data-group="phr" style="grid-column:1/-1"><div class="n">💬 Common Phrases</div><div class="c">${its.length} phrases · ${on===PHR.length?'all topics':on+' of '+PHR.length+' topics'} · ${m} mastered</div><div class="bar"><i style="width:${pct}%"></i></div></button>
   <div style="grid-column:1/-1;margin-top:-2px"><button data-expand="phr" style="color:var(--teal);font-size:14px;font-weight:600;padding:2px 4px">${P.phrOpen?'▴ Hide topics':'▾ Choose topics'}</button>
-  ${P.phrOpen?`<div class="seg" style="margin-top:6px">${PHR.map(d=>`<button data-deck="${d.id}" class="${P.decks.includes(d.id)?'on':''}">${esc(d.name.replace(/ Phrases$/,''))} <span style="opacity:.7">${(BYDECK[d.id]||[]).length}</span></button>`).join('')}<button data-phrall="1">All</button><button data-phrall="0">None</button></div>`:''}</div>`;
+  ${P.phrOpen?`<div class="seg" style="margin-top:6px">${PHR.map(d=>`<button data-deck="${d.id}" class="${P.decks.includes(d.id)?'on':''}">${esc(d.name.replace(/ Phrases$/,''))} <span style="opacity:.7">${(BYDECK[d.id]||[]).length}</span></button>`).join('')}<button data-phrall="1">✓ All phrase topics</button><button data-phrall="0">✕ No phrases</button></div>`:''}</div>`;
 }
 function home(keep){
   const y=window.scrollY;
