@@ -983,7 +983,7 @@ Agua y descanso.|Water and rest.
 ];
 
 /* ================= CONJUGATIONS =================
-   Present and past (preterite) for yo, tú, él/ella/usted, nosotros, ellos/ustedes.
+   Present, past (preterite), imperfect, present perfect, future and conditional for yo, tú, él/ella/usted, nosotros, ellos/ustedes.
    Verbs not listed here are regular and conjugated automatically. */
 const PERSONS=['yo','tú','él/ella/usted','nosotros','ellos/ustedes'];
 const CONJ_X={
@@ -1026,35 +1026,60 @@ gustar:['Special: works like "is pleasing to"','me gusta,te gusta,le gusta,nos g
 };
 // regular verbs whose "yo" past form changes spelling
 const PRET_YO={llegar:'llegué',buscar:'busqué',pagar:'pagué',lanzar:'lancé'};
+const TENSES=[['pres','Present','como'],['pret','Past','comí'],['imp','Imperfect','comía · used to'],['perf','Perfect','he comido · have eaten'],['fut','Future','comeré'],['cond','Conditional','comería']];
+const TENSE_NAME={pres:'present',pret:'past',imp:'imperfect (used to / was …ing)',perf:'present perfect (have …ed)',fut:'future (will)',cond:'conditional (would)'};
+// irregular future/conditional stems
+const FUT_STEM={tener:'tendr',hacer:'har',poder:'podr',decir:'dir',querer:'querr',saber:'sabr',venir:'vendr',salir:'saldr',poner:'pondr',haber:'habr',valer:'valdr',caber:'cabr'};
+// irregular past participles
+const PART={hacer:'hecho',decir:'dicho',ver:'visto',poner:'puesto',volver:'vuelto',escribir:'escrito',abrir:'abierto',romper:'roto',morir:'muerto',cubrir:'cubierto',descubrir:'descubierto',resolver:'resuelto',devolver:'devuelto',leer:'leído',creer:'creído',traer:'traído',oír:'oído',caer:'caído',reír:'reído'};
+const IMP_X={ser:'era,eras,era,éramos,eran',ir:'iba,ibas,iba,íbamos,iban',ver:'veía,veías,veía,veíamos,veían'};
+const HE=['he','has','ha','hemos','han'],REFL=['me ','te ','se ','nos ','se '];
 function regForms(inf){
-  let refl=false;if(/[aei]rse$/.test(inf)){refl=true;inf=inf.slice(0,-2)}
+  let refl=false;if(/[aeií]rse$/.test(inf)){refl=true;inf=inf.slice(0,-2)}
   const st=inf.slice(0,-2),e=inf.slice(-2);
   const pres=e==='ar'?['o','as','a','amos','an']:e==='er'?['o','es','e','emos','en']:['o','es','e','imos','en'];
   const pret=e==='ar'?['é','aste','ó','amos','aron']:['í','iste','ió','imos','ieron'];
-  const pr=['me ','te ','se ','nos ','se '];
-  const f=a=>a.map((x,i)=>(refl?pr[i]:'')+st+x);
-  return {pres:f(pres),pret:f(pret)};
+  const imp=e==='ar'?['aba','abas','aba','ábamos','aban']:['ía','ías','ía','íamos','ían'];
+  const fut=['é','ás','á','emos','án'],cond=['ía','ías','ía','íamos','ían'];
+  const pp=st+(e==='ar'?'ado':'ido');
+  const f=(a,stem)=>a.map((x,i)=>(refl?REFL[i]:'')+(stem===undefined?st:stem)+x);
+  return {pres:f(pres),pret:f(pret),imp:f(imp),fut:f(fut,inf),cond:f(cond,inf),perf:HE.map((h,i)=>(refl?REFL[i]:'')+h+' '+pp)};
 }
 function verbOf(it){
   if(!it||it.type!=='word'||!/^to /i.test(it.en))return null;
   const inf=it.es.split('/')[0].trim().toLowerCase();
-  if(!/^[a-záéíóúñ]*(ar|er|ir)(se)?$/.test(inf))return null;
+  if(!/^[a-záéíóúñ]*(ar|er|ir|ír)(se)?$/.test(inf))return null;
   return inf;
 }
 function conj(inf){
   if(!inf)return null;
-  const reg=regForms(inf);
-  if(CONJ_X[inf]){const [tag,p,t]=CONJ_X[inf];return {inf,tag,pres:p.split(','),pret:t.split(','),reg,special:inf==='gustar'}}
-  const pret=reg.pret.slice();let tag='Regular';
-  if(PRET_YO[inf]){pret[0]=PRET_YO[inf];tag='Regular · spelling change (yo past)'}
-  return {inf,tag,pres:reg.pres,pret,reg};
+  const reg=regForms(inf),base=inf.replace(/se$/,''),refl=base!==inf;
+  const pre=i=>refl?REFL[i]:'';
+  let c;
+  if(inf==='gustar'){
+    const io=['me','te','le','nos','les'];
+    c={inf,tag:CONJ_X.gustar[0],special:true,reg,pres:CONJ_X.gustar[1].split(','),pret:CONJ_X.gustar[2].split(','),
+      imp:io.map(x=>x+' gustaba'),perf:io.map(x=>x+' ha gustado'),fut:io.map(x=>x+' gustará'),cond:io.map(x=>x+' gustaría')};
+    c.reg=c;return c;
+  }
+  if(CONJ_X[inf]){const [tag,p,t]=CONJ_X[inf];c={inf,tag,reg,pres:p.split(','),pret:t.split(',')}}
+  else{const pret=reg.pret.slice();let tag='Regular';
+    if(PRET_YO[inf]){pret[0]=PRET_YO[inf];tag='Regular · spelling change (yo past)'}
+    c={inf,tag,reg,pres:reg.pres,pret}}
+  c.imp=IMP_X[base]?IMP_X[base].split(',').map((x,i)=>pre(i)+x):reg.imp;
+  c.fut=FUT_STEM[base]?['é','ás','á','emos','án'].map((x,i)=>pre(i)+FUT_STEM[base]+x):reg.fut;
+  c.cond=FUT_STEM[base]?['ía','ías','ía','íamos','ían'].map((x,i)=>pre(i)+FUT_STEM[base]+x):reg.cond;
+  c.perf=PART[base]?HE.map((h,i)=>pre(i)+h+' '+PART[base]):reg.perf;
+  return c;
 }
 function tagClass(tag){return /^Irregular/.test(tag)?'irr':/^Regular$/.test(tag)?'reg':'stem'}
 function tagHTML(c){return c?`<span class="tag ${tagClass(c.tag)}">${esc(c.tag)}</span>`:''}
 function conjTable(c){
   if(!c)return '';
   const cell=(f,r)=>c.special||f===r?esc(f):`<b>${esc(f)}</b>`;
-  return `<table class="conj"><tr><th></th><th>Present</th><th>Past</th></tr>${PERSONS.map((p,i)=>`<tr><td class="p">${c.special?['(a mí)','(a ti)','(a él/ella)','(a nosotros)','(a ellos)'][i]:p}</td><td>${cell(c.pres[i],c.reg.pres[i])}</td><td>${cell(c.pret[i],c.reg.pret[i])}</td></tr>`).join('')}</table>${c.special?'<div class="hint-text">Use gustan / gustaron when the thing liked is plural.</div>':'<div class="hint-text"><b style="color:var(--accent)">Orange</b> = doesn\'t follow the regular pattern</div>'}`;
+  const who=i=>c.special?['(a mí)','(a ti)','(a él/ella)','(a nosotros)','(a ellos)'][i]:PERSONS[i];
+  const tbl=ts=>`<table class="conj"><tr><th></th>${ts.map(t=>`<th>${TENSES.find(x=>x[0]===t)[1]}</th>`).join('')}</tr>${PERSONS.map((p,i)=>`<tr><td class="p">${who(i)}</td>${ts.map(t=>`<td>${cell(c[t][i],c.reg[t][i])}</td>`).join('')}</tr>`).join('')}</table>`;
+  return tbl(['pres','pret','imp'])+tbl(['perf','fut','cond'])+(c.special?'<div class="hint-text">Use gustan / gustaron / gustaban / han gustado / gustarán / gustarían when the thing liked is plural.</div>':'<div class="hint-text"><b style="color:var(--accent)">Orange</b> = doesn\'t follow the regular pattern</div>');
 }
 function conjBlock(it,open){
   const c=conj(verbOf(it));if(!c)return '';
@@ -1188,7 +1213,7 @@ const dirFor=()=>P.mode==='speak'?'en2es':P.dir==='mix'?(Math.random()<.5?'en2es
 
 /* ================= HOME ================= */
 const MODES=[['study','📖 Study'],['cards','Flashcards'],['mc','Multiple choice'],['type','Type it'],['speak','🎤 Speak it'],['conj','🔤 Conjugate'],['speed','Speed round ⏱']];
-const MODEHINT={conj:'Conjugation drill: see a verb, a person and a tense, then type (or say) the right form. Uses the verbs in your selected decks.',study:'Just look and listen. Spanish and English side by side, with audio. Turn on Auto-play to go through hands-free.',speak:'See the English, say the Spanish out loud. The mic checks your answer. Best practice for real conversations.',cards:'Flip, say it out loud, then be honest: knew it or not.',mc:'Pick the right meaning. Good for warming up.',type:'Pull the word from memory and type it. Use Hint if stuck — it shows the first letters.',speed:'60 seconds of multiple choice. Build a combo!'};
+const MODEHINT={conj:'Conjugation drill: see a verb, a person and a tense, then type (or say) the right form. Pick which tenses below. Uses the verbs in your selected decks.',study:'Just look and listen. Spanish and English side by side, with audio. Turn on Auto-play to go through hands-free.',speak:'See the English, say the Spanish out loud. The mic checks your answer. Best practice for real conversations.',cards:'Flip, say it out loud, then be honest: knew it or not.',mc:'Pick the right meaning. Good for warming up.',type:'Pull the word from memory and type it. Use Hint if stuck — it shows the first letters.',speed:'60 seconds of multiple choice. Build a combo!'};
 const DIRS=[['en2es','English → Spanish'],['es2en','Spanish → English'],['mix','Mixed']];
 function deckStats(its){return {m:its.filter(it=>box(it)>=4).length,pct:its.length?Math.round(100*its.reduce((a,it)=>a+box(it),0)/(5*its.length)):0}}
 function deckCard(d){const its=BYDECK[d.id]||[];const {m,pct}=deckStats(its);return `<button class="deck ${P.decks.includes(d.id)?'on':''}" data-deck="${d.id}"><div class="n">${esc(d.name)}</div><div class="c">${its.length} items · ${m} mastered</div><div class="bar"><i style="width:${pct}%"></i></div></button>`}
@@ -1215,6 +1240,7 @@ function home(keep){
   <p class="hint-text">${MODEHINT[P.mode]}</p>
   ${P.mode==='speak'&&!SR?`<p class="hint-text" style="color:var(--bad)">This browser can't do speech recognition. Try Chrome, or Safari on iPhone.</p>`:''}
   ${P.mode==='study'||P.mode==='speak'||P.mode==='conj'?'':`<h2>Direction</h2><div class="seg">${DIRS.map(([k,l])=>`<button data-dir="${k}" class="${P.dir===k?'on':''}">${l}</button>`).join('')}</div>`}
+  ${P.mode==='conj'?`<h2>Tenses</h2><div class="seg" style="flex-wrap:wrap">${TENSES.map(([k,l,ex])=>`<button data-tense="${k}" class="${(P.tenses||['pres','pret']).includes(k)?'on':''}" style="flex:1 1 30%">${l}<br><small style="opacity:.7">${ex}</small></button>`).join('')}</div><p class="hint-text">Pick one or more. Each question uses one of them at random.</p>`:''}
   ${P.mode==='study'?`<h2>Order</h2><div class="seg">${[['shuffle','🔀 Shuffled'],['weak','Weakest first'],['deck','Deck order']].map(([k,l])=>`<button data-order="${k}" class="${(P.studyOrder||'shuffle')===k?'on':''}">${l}</button>`).join('')}</div>`:''}
   ${P.mode==='speed'||P.mode==='study'?'':`<h2>Round length</h2><div class="seg">${[10,20,30].map(n=>`<button data-len="${n}" class="${P.len===n?'on':''}">${n}</button>`).join('')}</div>`}
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
@@ -1229,6 +1255,7 @@ function home(keep){
     else if(b.dataset.mode){P.mode=b.dataset.mode;saveP();home(true)}
     else if(b.dataset.dir){P.dir=b.dataset.dir;saveP();home(true)}
     else if(b.dataset.len){P.len=+b.dataset.len;saveP();home(true)}
+    else if(b.dataset.tense){const t=b.dataset.tense,cur=P.tenses||['pres','pret'];P.tenses=cur.includes(t)?cur.filter(x=>x!==t):cur.concat(t);if(!P.tenses.length)P.tenses=[t];saveP();home(true)}
     else if(b.dataset.order){P.studyOrder=b.dataset.order;saveP();home(true)}
     else if(b.id==='go')start();
     else if(b.id==='read')readAloud();
@@ -1307,9 +1334,9 @@ function conjQueue(n){
   if(!verbs.length)return [];
   const out=[];
   for(const it of shuffle(pick(999).filter(verbOf)).slice(0,n)){
-    const inf=verbOf(it),c=conj(inf),tense=Math.random()<.5?'pres':'pret',p=Math.floor(Math.random()*5);
+    const inf=verbOf(it),c=conj(inf),ts=(P.tenses&&P.tenses.length)?P.tenses:['pres','pret'],tense=ts[Math.floor(Math.random()*ts.length)],p=Math.floor(Math.random()*5);
     const en=it.en.replace(/\s*\(.*?\)/g,'').split('/')[0];
-    out.push({conj:inf,dir:'en2es',it:{id:'conj:'+inf+':'+tense+':'+p,deck:it.deck,type:'word',es:c[tense][p],en:`${inf} (${en}) · ${PERSONS[p]} · ${tense==='pres'?'present':'past'}`}});
+    out.push({conj:inf,dir:'en2es',it:{id:'conj:'+inf+':'+tense+':'+p,deck:it.deck,type:'word',es:c[tense][p],en:`${inf} (${en}) · ${PERSONS[p]} · ${TENSE_NAME[tense]}`}});
   }
   return out;
 }
