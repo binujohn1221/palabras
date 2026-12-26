@@ -1240,7 +1240,8 @@ function home(keep){
   <p class="hint-text">${MODEHINT[P.mode]}</p>
   ${P.mode==='speak'&&!SR?`<p class="hint-text" style="color:var(--bad)">This browser can't do speech recognition. Try Chrome, or Safari on iPhone.</p>`:''}
   ${P.mode==='study'||P.mode==='speak'||P.mode==='conj'?'':`<h2>Direction</h2><div class="seg">${DIRS.map(([k,l])=>`<button data-dir="${k}" class="${P.dir===k?'on':''}">${l}</button>`).join('')}</div>`}
-  ${P.mode==='conj'?`<h2>Tenses</h2><div class="seg" style="flex-wrap:wrap">${TENSES.map(([k,l,ex])=>`<button data-tense="${k}" class="${(P.tenses||['pres','pret']).includes(k)?'on':''}" style="flex:1 1 30%">${l}<br><small style="opacity:.7">${ex}</small></button>`).join('')}</div><p class="hint-text">Pick one or more. Each question uses one of them at random.</p>`:''}
+  ${['cards','mc','type','speak','speed'].includes(P.mode)?`<h2>Verb conjugations</h2><div class="seg">${[['1','Mix them in'],['0','Off']].map(([k,l])=>`<button data-cmix="${k}" class="${(P.conjMix!==false)===(k==='1')?'on':''}">${l}</button>`).join('')}</div><p class="hint-text">When on, about half the verbs in a round ask for a conjugated form${P.mode==='mc'||P.mode==='speed'||P.mode==='cards'?' (or, Spanish → English, which person and tense it is)':''}.</p>`:''}
+  ${P.mode==='conj'||(['cards','mc','type','speak','speed'].includes(P.mode)&&P.conjMix!==false)?`<h2>Tenses</h2><div class="seg" style="flex-wrap:wrap">${TENSES.map(([k,l,ex])=>`<button data-tense="${k}" class="${(P.tenses||['pres','pret']).includes(k)?'on':''}" style="flex:1 1 30%">${l}<br><small style="opacity:.7">${ex}</small></button>`).join('')}</div><p class="hint-text">Pick one or more. Each question uses one of them at random.</p>`:''}
   ${P.mode==='study'?`<h2>Order</h2><div class="seg">${[['shuffle','🔀 Shuffled'],['weak','Weakest first'],['deck','Deck order']].map(([k,l])=>`<button data-order="${k}" class="${(P.studyOrder||'shuffle')===k?'on':''}">${l}</button>`).join('')}</div>`:''}
   ${P.mode==='speed'||P.mode==='study'?'':`<h2>Round length</h2><div class="seg">${[10,20,30].map(n=>`<button data-len="${n}" class="${P.len===n?'on':''}">${n}</button>`).join('')}</div>`}
   <button class="go" id="go" ${P.decks.length?'':'disabled'}>¡Vamos!</button>
@@ -1255,6 +1256,7 @@ function home(keep){
     else if(b.dataset.mode){P.mode=b.dataset.mode;saveP();home(true)}
     else if(b.dataset.dir){P.dir=b.dataset.dir;saveP();home(true)}
     else if(b.dataset.len){P.len=+b.dataset.len;saveP();home(true)}
+    else if(b.dataset.cmix){P.conjMix=b.dataset.cmix==='1';saveP();home(true)}
     else if(b.dataset.tense){const t=b.dataset.tense,cur=P.tenses||['pres','pret'];P.tenses=cur.includes(t)?cur.filter(x=>x!==t):cur.concat(t);if(!P.tenses.length)P.tenses=[t];saveP();home(true)}
     else if(b.dataset.order){P.studyOrder=b.dataset.order;saveP();home(true)}
     else if(b.id==='go')start();
@@ -1325,7 +1327,7 @@ function start(){
     R={mode,queue:q,i:0,right:0,total:0,xp:0,combo:0,best:0,missed:[],requeued:new Set(),end:0};return next()}
   const items=pick(n);
   if(!items.length){toast('Pick at least one deck');return}
-  R={mode,queue:items.map(it=>({it,dir:dirFor()})),i:0,right:0,total:0,xp:0,combo:0,best:0,missed:[],requeued:new Set(),end:mode==='speed'?Date.now()+60000:0};
+  R={mode,queue:mixConj(items.map(it=>({it,dir:dirFor()}))),i:0,right:0,total:0,xp:0,combo:0,best:0,missed:[],requeued:new Set(),end:mode==='speed'?Date.now()+60000:0};
   if(mode==='speed'){R.tick=setInterval(()=>{const el=document.getElementById('timer');const left=Math.max(0,Math.ceil((R.end-Date.now())/1000));if(el)el.textContent=left+'s';if(left<=0){clearInterval(R.tick);results()}},250)}
   next();
 }
@@ -1333,31 +1335,62 @@ function conjQueue(n){
   let verbs=pool().filter(verbOf);
   if(!verbs.length)return [];
   const out=[];
-  for(const it of shuffle(pick(999).filter(verbOf)).slice(0,n)){
-    const inf=verbOf(it),c=conj(inf),ts=(P.tenses&&P.tenses.length)?P.tenses:['pres','pret'],tense=ts[Math.floor(Math.random()*ts.length)],p=Math.floor(Math.random()*5);
-    const en=it.en.replace(/\s*\(.*?\)/g,'').split('/')[0];
-    out.push({conj:inf,dir:'en2es',it:{id:'conj:'+inf+':'+tense+':'+p,deck:it.deck,type:'word',es:c[tense][p],en:`${inf} (${en}) · ${PERSONS[p]} · ${TENSE_NAME[tense]}`}});
-  }
+  for(const it of shuffle(pick(999).filter(verbOf)).slice(0,n))out.push(makeConjQ(it,'en2es'));
   return out;
 }
+function conjLabel(inf,en,p,t){return `${inf} (${en}) · ${PERSONS[p]} · ${TENSE_NAME[t]}`}
+function makeConjQ(it,dir){
+  const inf=verbOf(it),c=conj(inf),ts=(P.tenses&&P.tenses.length)?P.tenses:['pres','pret'],tense=ts[Math.floor(Math.random()*ts.length)],p=Math.floor(Math.random()*5);
+  const en=it.en.replace(/\s*\(.*?\)/g,'').split('/')[0];
+  return {conj:inf,cen:en,ct:tense,cp:p,dir:dir||'en2es',it:{id:'conj:'+inf+':'+tense+':'+p,deck:it.deck,type:'word',es:c[tense][p],en:conjLabel(inf,en,p,tense)}};
+}
+// mix conjugation questions into a normal quiz queue
+function mixConj(queue){
+  if(P.conjMix===false)return queue;
+  return queue.map(x=>{
+    if(!verbOf(x.it)||Math.random()>=.5)return x;
+    // typing/speaking an English description makes no sense: always ask for the Spanish form there
+    const d=(P.mode==='type'||P.mode==='speak')?'en2es':x.dir;
+    return makeConjQ(x.it,d);
+  });
+}
+// wrong answers for a conjugation multiple-choice question
+function conjOptions(c,s){
+  const cj=conj(c.conj),right=cj[c.ct][c.cp],seen=new Set([clean(s.answer)]),opts=[s.answer];
+  const tl=(P.tenses&&P.tenses.length)?P.tenses:['pres','pret'];
+  const cands=[];
+  for(let p=0;p<5;p++)cands.push([p,c.ct]);                       // same tense, other person
+  for(const t of TENSES.map(x=>x[0]))cands.push([c.cp,t]);          // same person, other tense
+  for(const t of tl)for(let p=0;p<5;p++)cands.push([p,t]);
+  if(s.to==='es'){
+    const wrongReg=cj.reg[c.ct][c.cp];
+    if(wrongReg&&clean(wrongReg)!==clean(right)){seen.add(clean(wrongReg));opts.push(wrongReg)}   // the tempting "regular" mistake
+    for(const [p,t] of shuffle(cands)){if(opts.length>=4)break;const f=cj[t][p];const k=clean(f);if(!seen.has(k)){seen.add(k);opts.push(f)}}
+  }else{
+    for(const [p,t] of shuffle(cands)){if(opts.length>=4)break;
+      if(clean(cj[t][p])===clean(right))continue;                      // same spelling would also be correct
+      const lab=conjLabel(c.conj,c.cen,p,t);const k=clean(lab);if(!seen.has(k)){seen.add(k);opts.push(lab)}}
+  }
+  return shuffle(opts);
+}
 function q(){return R.queue[R.i]}
-function sides(c){const toEs=c.dir==='en2es';return {prompt:toEs?c.it.en:c.it.es,answer:toEs?c.it.es:c.it.en,pLang:c.conj?'Conjugate':toEs?'English':'Spanish',aLang:toEs?'Spanish':'English',to:toEs?'es':'en'}}
+function sides(c){const toEs=c.dir==='en2es';return {prompt:toEs?c.it.en:c.it.es,answer:toEs?c.it.es:c.it.en,pLang:c.conj?(toEs?'Conjugate':'Spanish · which person and tense?'):toEs?'English':'Spanish',aLang:toEs?'Spanish':'English',to:toEs?'es':'en'}}
 function topbar(){
   const pct=R.mode==='speed'?Math.max(0,(R.end-Date.now())/600):100*R.i/R.queue.length;
   return `<div class="topbar"><button class="x" id="quit" aria-label="Quit">✕</button><div class="progress"><i style="width:${pct}%"></i></div>${R.mode==='speed'?`<span class="pill timer" id="timer">${Math.ceil((R.end-Date.now())/1000)}s</span>`:''}<span class="pill">${R.combo>=2?'🔥'+R.combo+' ':''}+${R.xp}</span></div>`;
 }
 function promptHTML(s,c){
-  const long=s.prompt.length>22;
-  return `<div class="lang">${s.pLang}</div><div class="prompt ${long?'long':''}">${esc(s.prompt)}</div>${s.pLang==='Spanish'?`<button class="speak" data-say="1">🔊 Listen</button>`:''}`;
+  const long=s.prompt.length>22||!!c.conj;
+  return `<div class="lang">${s.pLang}</div><div class="prompt ${long?'long':''}">${esc(s.prompt)}</div>${/^Spanish/.test(s.pLang)?`<button class="speak" data-say="1">🔊 Listen</button>`:''}`;
 }
 function next(){
   if(R.mode==='speed'&&Date.now()>=R.end)return results();
   if(R.i>=R.queue.length){
-    if(R.mode==='speed'){R.queue=R.queue.concat(pick(30).map(it=>({it,dir:dirFor()})))}
+    if(R.mode==='speed'){R.queue=R.queue.concat(mixConj(pick(30).map(it=>({it,dir:dirFor()}))))}
     else return results();
   }
   const c=q(),s=sides(c);
-  if(P.auto&&s.pLang==='Spanish')speak(c.it.es);
+  if(P.auto&&/^Spanish/.test(s.pLang))speak(c.it.es);
   if(R.mode==='cards')renderCard(c,s);
   else if(R.mode==='type'||R.mode==='speak'||R.mode==='conj')renderType(c,s);
   else renderMC(c,s);
@@ -1396,9 +1429,11 @@ function renderMC(c,s){
   const same=ITEMS.filter(it=>it.type===c.it.type&&it.id!==c.it.id);
   const sel=pool().filter(it=>it.type===c.it.type&&it.id!==c.it.id);
   const src=sel.length>=3?sel:same;
-  const seen=new Set([clean(s.answer)]);const opts=[s.answer];
+  let opts;
+  if(c.conj)opts=conjOptions(c,s);
+  else{const seen=new Set([clean(s.answer)]);opts=[s.answer];
   for(const it of shuffle(src.slice())){const a=to==='es'?it.es:it.en;const k=clean(a);if(!seen.has(k)){seen.add(k);opts.push(a)}if(opts.length===4)break}
-  shuffle(opts);
+  shuffle(opts);}
   app.innerHTML=`${topbar()}<div class="card">${promptHTML(s,c)}</div><div class="opts">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(o)}</button>`).join('')}</div><div id="fb"></div>`;
   bindCommon(c,s);
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
@@ -1409,7 +1444,7 @@ function renderMC(c,s){
     if(s.aLang==='Spanish'||P.auto)speak(c.it.es);
     const fast=R.mode==='speed';
     if(ok||fast){setTimeout(()=>{R.i++;next()},ok?(fast?450:850):1100)}
-    else{document.getElementById('fb').innerHTML=`<div class="fb bad">Not quite. <span class="ans">${esc(c.it.es)} = ${esc(c.it.en)}</span>${conjBlock(c.it,false)}</div><div class="row"><button class="primary" id="nx">Next</button></div>`;document.getElementById('nx').onclick=()=>{R.i++;next()}}
+    else{document.getElementById('fb').innerHTML=`<div class="fb bad">Not quite. <span class="ans">${esc(c.it.es)} = ${esc(c.it.en)}</span>${c.conj?conjTable(conj(c.conj)):conjBlock(c.it,false)}</div><div class="row"><button class="primary" id="nx">Next</button></div>`;document.getElementById('nx').onclick=()=>{R.i++;next()}}
   });
 }
 
