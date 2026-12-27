@@ -983,7 +983,7 @@ Agua y descanso.|Water and rest.
 ];
 
 /* ================= CONJUGATIONS =================
-   Present, past (preterite), imperfect, present perfect, future and conditional for yo, tú, él/ella/usted, nosotros, ellos/ustedes.
+   Present, present continuous, past (preterite), imperfect, present perfect, future and conditional for yo, tú, él/ella/usted, nosotros, ellos/ustedes.
    Verbs not listed here are regular and conjugated automatically. */
 const PERSONS=['yo','tú','él/ella/usted','nosotros','ellos/ustedes'];
 const CONJ_X={
@@ -1026,13 +1026,16 @@ gustar:['Special: works like "is pleasing to"','me gusta,te gusta,le gusta,nos g
 };
 // regular verbs whose "yo" past form changes spelling
 const PRET_YO={llegar:'llegué',buscar:'busqué',pagar:'pagué',lanzar:'lancé'};
-const TENSES=[['pres','Present','como'],['pret','Past','comí'],['imp','Imperfect','comía · used to'],['perf','Perfect','he comido · have eaten'],['fut','Future','comeré'],['cond','Conditional','comería']];
-const TENSE_NAME={pres:'present',pret:'past',imp:'imperfect (used to / was …ing)',perf:'present perfect (have …ed)',fut:'future (will)',cond:'conditional (would)'};
+const TENSES=[['pres','Present','como'],['prog','Present continuous','estoy comiendo · am eating'],['pret','Past','comí'],['imp','Imperfect','comía · used to'],['perf','Perfect','he comido · have eaten'],['fut','Future','comeré'],['cond','Conditional','comería']];
+const TENSE_NAME={prog:'present continuous (am …ing)',pres:'present',pret:'past',imp:'imperfect (used to / was …ing)',perf:'present perfect (have …ed)',fut:'future (will)',cond:'conditional (would)'};
 // irregular future/conditional stems
 const FUT_STEM={tener:'tendr',hacer:'har',poder:'podr',decir:'dir',querer:'querr',saber:'sabr',venir:'vendr',salir:'saldr',poner:'pondr',haber:'habr',valer:'valdr',caber:'cabr'};
 // irregular past participles
 const PART={hacer:'hecho',decir:'dicho',ver:'visto',poner:'puesto',volver:'vuelto',escribir:'escrito',abrir:'abierto',romper:'roto',morir:'muerto',cubrir:'cubierto',descubrir:'descubierto',resolver:'resuelto',devolver:'devuelto',leer:'leído',creer:'creído',traer:'traído',oír:'oído',caer:'caído',reír:'reído'};
 const IMP_X={ser:'era,eras,era,éramos,eran',ir:'iba,ibas,iba,íbamos,iban',ver:'veía,veías,veía,veíamos,veían'};
+const ESTAR=['estoy','estás','está','estamos','están'];
+// irregular gerunds (-ando/-iendo exceptions)
+const GER={ir:'yendo',leer:'leyendo',creer:'creyendo',oír:'oyendo',traer:'trayendo',caer:'cayendo',construir:'construyendo',huir:'huyendo',incluir:'incluyendo',destruir:'destruyendo',poder:'pudiendo',decir:'diciendo',venir:'viniendo',pedir:'pidiendo',sentir:'sintiendo',servir:'sirviendo',seguir:'siguiendo',conseguir:'consiguiendo',vestir:'vistiendo',repetir:'repitiendo',preferir:'prefiriendo',mentir:'mintiendo',elegir:'eligiendo',reír:'riendo',sonreír:'sonriendo',dormir:'durmiendo',morir:'muriendo',divertir:'divirtiendo',competir:'compitiendo',medir:'midiendo',corregir:'corrigiendo',convertir:'convirtiendo',advertir:'advirtiendo',sugerir:'sugiriendo'};
 const HE=['he','has','ha','hemos','han'],REFL=['me ','te ','se ','nos ','se '];
 function regForms(inf){
   let refl=false;if(/[aeií]rse$/.test(inf)){refl=true;inf=inf.slice(0,-2)}
@@ -1043,7 +1046,8 @@ function regForms(inf){
   const fut=['é','ás','á','emos','án'],cond=['ía','ías','ía','íamos','ían'];
   const pp=st+(e==='ar'?'ado':'ido');
   const f=(a,stem)=>a.map((x,i)=>(refl?REFL[i]:'')+(stem===undefined?st:stem)+x);
-  return {pres:f(pres),pret:f(pret),imp:f(imp),fut:f(fut,inf),cond:f(cond,inf),perf:HE.map((h,i)=>(refl?REFL[i]:'')+h+' '+pp)};
+  const ger=st+(e==='ar'?'ando':'iendo');
+  return {prog:ESTAR.map((x,i)=>(refl?REFL[i]:'')+x+' '+ger),pres:f(pres),pret:f(pret),imp:f(imp),fut:f(fut,inf),cond:f(cond,inf),perf:HE.map((h,i)=>(refl?REFL[i]:'')+h+' '+pp)};
 }
 function verbOf(it){
   if(!it||it.type!=='word'||!/^to /i.test(it.en))return null;
@@ -1059,7 +1063,7 @@ function conj(inf){
   if(inf==='gustar'){
     const io=['me','te','le','nos','les'];
     c={inf,tag:CONJ_X.gustar[0],special:true,reg,pres:CONJ_X.gustar[1].split(','),pret:CONJ_X.gustar[2].split(','),
-      imp:io.map(x=>x+' gustaba'),perf:io.map(x=>x+' ha gustado'),fut:io.map(x=>x+' gustará'),cond:io.map(x=>x+' gustaría')};
+      prog:io.map(x=>x+' está gustando'),imp:io.map(x=>x+' gustaba'),perf:io.map(x=>x+' ha gustado'),fut:io.map(x=>x+' gustará'),cond:io.map(x=>x+' gustaría')};
     c.reg=c;return c;
   }
   if(CONJ_X[inf]){const [tag,p,t]=CONJ_X[inf];c={inf,tag,reg,pres:p.split(','),pret:t.split(',')}}
@@ -1069,6 +1073,7 @@ function conj(inf){
   c.imp=IMP_X[base]?IMP_X[base].split(',').map((x,i)=>pre(i)+x):reg.imp;
   c.fut=FUT_STEM[base]?['é','ás','á','emos','án'].map((x,i)=>pre(i)+FUT_STEM[base]+x):reg.fut;
   c.cond=FUT_STEM[base]?['ía','ías','ía','íamos','ían'].map((x,i)=>pre(i)+FUT_STEM[base]+x):reg.cond;
+  c.prog=GER[base]?ESTAR.map((x,i)=>pre(i)+x+' '+GER[base]):reg.prog;
   c.perf=PART[base]?HE.map((h,i)=>pre(i)+h+' '+PART[base]):reg.perf;
   return c;
 }
@@ -1079,7 +1084,7 @@ function conjTable(c){
   const cell=(f,r)=>c.special||f===r?esc(f):`<b>${esc(f)}</b>`;
   const who=i=>c.special?['(a mí)','(a ti)','(a él/ella)','(a nosotros)','(a ellos)'][i]:PERSONS[i];
   const tbl=ts=>`<table class="conj"><tr><th></th>${ts.map(t=>`<th>${TENSES.find(x=>x[0]===t)[1]}</th>`).join('')}</tr>${PERSONS.map((p,i)=>`<tr><td class="p">${who(i)}</td>${ts.map(t=>`<td>${cell(c[t][i],c.reg[t][i])}</td>`).join('')}</tr>`).join('')}</table>`;
-  return tbl(['pres','pret','imp'])+tbl(['perf','fut','cond'])+(c.special?'<div class="hint-text">Use gustan / gustaron / gustaban / han gustado / gustarán / gustarían when the thing liked is plural.</div>':'<div class="hint-text"><b style="color:var(--accent)">Orange</b> = doesn\'t follow the regular pattern</div>');
+  return tbl(['pres','prog'])+tbl(['pret','imp','perf'])+tbl(['fut','cond'])+(c.special?'<div class="hint-text">Use gustan / están gustando / gustaron / gustaban / han gustado / gustarán / gustarían when the thing liked is plural.</div>':'<div class="hint-text"><b style="color:var(--accent)">Orange</b> = doesn\'t follow the regular pattern</div>');
 }
 function conjBlock(it,open){
   const c=conj(verbOf(it));if(!c)return '';
