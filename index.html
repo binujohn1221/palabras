@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Palabras — Spanish Word Recall</title>
 <meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Palabras">
 <style>
 :root{--bg:#fff8f1;--card:#ffffff;--ink:#2b1d14;--muted:#7a6656;--accent:#c2410c;--accent-ink:#fff;--teal:#0f766e;--good:#15803d;--good-bg:#dcfce7;--bad:#b91c1c;--bad-bg:#fee2e2;--line:#eadfd3;--chip:#fdebdc;--shadow:0 1px 2px rgba(60,30,10,.06),0 4px 14px rgba(60,30,10,.06)}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1411;--card:#261e19;--ink:#f6ece3;--muted:#b9a797;--accent:#fb923c;--accent-ink:#1a1411;--teal:#2dd4bf;--good:#4ade80;--good-bg:#12301d;--bad:#f87171;--bad-bg:#3a1717;--line:#3b312a;--chip:#3a2a20;--shadow:none}}
@@ -2426,6 +2431,9 @@ document.addEventListener('visibilitychange',()=>{
 
 if(API_URL&&!TOKEN)loginScreen();
 else{home();pullNow()}
+
+// offline support
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
